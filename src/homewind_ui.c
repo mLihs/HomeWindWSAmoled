@@ -48,6 +48,10 @@ LV_FONT_DECLARE(lv_font_icon_56);
 lv_obj_t *scr_main;  // Made non-static for powersave module access
 static lv_obj_t *scr_boot = NULL;
 static lv_obj_t *scr_apmode = NULL;
+static lv_obj_t *scr_setup = NULL;
+static lv_obj_t *setup_qr_area = NULL;
+static lv_obj_t *setup_qr = NULL;
+static lv_obj_t *lbl_setup_ip = NULL;
 static lv_obj_t *settings_overlay = NULL;
 static lv_obj_t *qr_code_widget = NULL;
 
@@ -862,6 +866,75 @@ void homewind_show_ap_screen(void)
     if (scr_apmode) {
         lv_scr_load(scr_apmode);
     }
+}
+
+/* --- Fan Setup Screen: wind icon, title, text, QR code, IP centred on the screen --- */
+static void create_setup_screen(void)
+{
+    scr_setup = lv_obj_create(NULL);
+    lv_obj_clear_flag(scr_setup, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_style_bg_color(scr_setup, lv_color_hex(COLOR_BG_APP), 0);
+    lv_obj_set_style_bg_opa(scr_setup, LV_OPA_COVER, 0);
+
+    lv_obj_t *cont = lv_obj_create(scr_setup);
+    apply_transparent_container_style(cont);
+    lv_obj_set_size(cont, LV_PCT(100), LV_PCT(100));
+    lv_obj_set_flex_flow(cont, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(cont, 0, 0);
+
+    lv_obj_t *lbl_icon = lv_label_create(cont);
+    lv_label_set_text(lbl_icon, ICON_FAN);
+    lv_obj_set_style_text_font(lbl_icon, &lv_font_icon_56, 0);
+    lv_obj_set_style_text_color(lbl_icon, lv_color_hex(COLOR_GREEN), 0);
+
+    lv_obj_t *lbl_title = lv_label_create(cont);
+    lv_label_set_text(lbl_title, "Fan Setup");
+    lv_obj_set_style_text_font(lbl_title, &lv_font_inter_bold_24, 0);
+    lv_obj_set_style_text_color(lbl_title, lv_color_hex(COLOR_WHITE), 0);
+    lv_obj_set_style_pad_top(lbl_title, 12, 0);
+
+    lv_obj_t *lbl_body = lv_label_create(cont);
+    lv_label_set_text(lbl_body, "Fans and Sensors are off!");
+    lv_obj_set_style_text_font(lbl_body, &lv_font_inter_bold_14, 0);
+    lv_obj_set_style_text_color(lbl_body, lv_color_hex(COLOR_WHITE), 0);
+    lv_obj_set_style_text_align(lbl_body, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_text_line_space(lbl_body, 4, 0);
+    lv_obj_set_style_pad_top(lbl_body, 8, 0);
+    lv_obj_set_style_pad_bottom(lbl_body, 20, 0);
+    lv_obj_set_width(lbl_body, 248);
+    lv_label_set_long_mode(lbl_body, LV_LABEL_LONG_WRAP);
+
+    setup_qr_area = lv_obj_create(cont);
+    apply_transparent_container_style(setup_qr_area);
+    lv_obj_set_size(setup_qr_area, 232, 232);
+    lv_obj_set_style_radius(setup_qr_area, RADIUS_QR, 0);
+    lv_obj_set_style_bg_color(setup_qr_area, lv_color_hex(COLOR_QR_AREA), 0);
+    lv_obj_set_style_bg_opa(setup_qr_area, LV_OPA_COVER, 0);
+    setup_qr = lv_qrcode_create(setup_qr_area, 200, lv_color_white(), lv_color_hex(COLOR_QR_AREA));
+    lv_obj_center(setup_qr);
+
+    lbl_setup_ip = lv_label_create(cont);
+    lv_obj_set_style_text_font(lbl_setup_ip, &lv_font_inter_bold_24, 0);
+    lv_obj_set_style_text_color(lbl_setup_ip, lv_color_hex(COLOR_WHITE), 0);
+    lv_obj_set_style_pad_top(lbl_setup_ip, 16, 0);
+}
+
+/* Created on the first call, so it costs nothing outside the fan setup mode */
+void homewind_show_setup_screen(const char *ip)
+{
+    if (!scr_setup) create_setup_screen();
+    if (ip && ip[0]) {
+        char url[24];
+        snprintf(url, sizeof(url), "http://%s", ip);
+        lv_qrcode_update(setup_qr, url, strlen(url));
+        lv_obj_clear_flag(setup_qr_area, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(lbl_setup_ip, ip);
+    } else {
+        lv_obj_add_flag(setup_qr_area, LV_OBJ_FLAG_HIDDEN);
+        lv_label_set_text(lbl_setup_ip, "Connecting to Wifi...");
+    }
+    if (lv_scr_act() != scr_setup) lv_scr_load(scr_setup);
 }
 
 void homewind_show_main_screen(void)

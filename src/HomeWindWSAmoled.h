@@ -46,9 +46,9 @@
 
 // Library version information
 #define HOMEWIND_WS_AMOLED_VERSION_MAJOR 1
-#define HOMEWIND_WS_AMOLED_VERSION_MINOR 8
+#define HOMEWIND_WS_AMOLED_VERSION_MINOR 9
 #define HOMEWIND_WS_AMOLED_VERSION_PATCH 0
-#define HOMEWIND_WS_AMOLED_VERSION "1.8.0"
+#define HOMEWIND_WS_AMOLED_VERSION "1.9.0"
 
 #ifdef __cplusplus
 extern "C" {

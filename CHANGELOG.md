@@ -4,6 +4,11 @@ All notable changes to the HomeWindWSAmoled library are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.9.0] - 2026-12-01
+
+### Added
+- `homewind_show_setup_screen(ip)`: fan setup screen with the wind icon, "Fan Setup", "Fans and Sensors are off!", a QR code of `http://<ip>` and the IP. Without IP the QR code is hidden and "Connecting to Wifi..." shows. Created on the first call; a new IP updates it. Call under the LVGL lock and lock powersave while it shows.
+
 ## [1.8.0] - 2026-11-27
 
 ### Added

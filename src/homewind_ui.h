@@ -196,6 +196,13 @@ void homewind_refresh_main_display(void);
 void homewind_show_ap_screen(void);
 void homewind_show_main_screen(void);
 
+/**
+ * @brief Fan setup screen (since 1.9.0): wind icon, "Fan Setup", hint text, QR code of http://<ip>, the IP
+ * @param ip Device IP; NULL or "" hides the QR code and shows "Connecting to Wifi..."
+ * @note Call under the LVGL lock; created on the first call. Lock powersave while it shows.
+ */
+void homewind_show_setup_screen(const char *ip);
+
 #ifdef __cplusplus
 }
 #endif
