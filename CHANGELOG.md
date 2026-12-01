@@ -4,6 +4,11 @@ All notable changes to the HomeWindWSAmoled library are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.11.0] - 2026-12-01
+
+### Changed
+- Texts: boot screen "Starting Homewind..." (was "Starting Homewind" / "Please Wait"), access-point screen title "Wi-Fi Setup" (was "Wifisetup"), QR modal "Scan to Open" / "Homewind", fan setup screen "Connecting to Wi-Fi...". The fonts have no "…", so the display keeps three dots.
+
 ## [1.10.0] - 2026-12-01
 
 ### Added

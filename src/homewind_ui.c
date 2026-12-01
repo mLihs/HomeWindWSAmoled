@@ -760,7 +760,7 @@ static void create_settings_modal(void)
 
     /* 291 px in one line, 254 px available: two lines */
     lv_obj_t *lbl_scan = lv_label_create(settings_overlay);
-    lv_label_set_text(lbl_scan, "Scan to Setup\nHomewind");
+    lv_label_set_text(lbl_scan, "Scan to Open\nHomewind");
     lv_obj_set_style_text_align(lbl_scan, LV_TEXT_ALIGN_CENTER, 0);
     lv_obj_set_style_text_color(lbl_scan, lv_color_white(), 0);
     lv_obj_set_style_text_font(lbl_scan, &lv_font_inter_bold_24, 0);
@@ -829,14 +829,14 @@ static void create_boot_ap_column(lv_obj_t *scr, const char *title, const char *
 static void create_boot_screen(void)
 {
     scr_boot = lv_obj_create(NULL);
-    create_boot_ap_column(scr_boot, "Warming Up", "Starting Homewind\nPlease Wait");
+    create_boot_ap_column(scr_boot, "Warming Up", "Starting Homewind...");
 }
 
 /* --- AP Screen (Wifisetup) --- */
 static void create_ap_screen(void)
 {
     scr_apmode = lv_obj_create(NULL);
-    create_boot_ap_column(scr_apmode, "Wifisetup",
+    create_boot_ap_column(scr_apmode, "Wi-Fi Setup",
                           "Go to Wifi and Connect to the Homewind Device to Setup Wifi");
 }
 
@@ -965,7 +965,7 @@ void homewind_show_setup_screen(const char *ip)
         lv_label_set_text(lbl_setup_ip, ip);
     } else {
         lv_obj_add_flag(setup_qr_area, LV_OBJ_FLAG_HIDDEN);
-        lv_label_set_text(lbl_setup_ip, "Connecting to Wifi...");
+        lv_label_set_text(lbl_setup_ip, "Connecting to Wi-Fi...");
     }
     if (lv_scr_act() != scr_setup) lv_scr_load(scr_setup);
 }

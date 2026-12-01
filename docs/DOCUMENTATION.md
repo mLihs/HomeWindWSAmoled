@@ -102,7 +102,7 @@ lib_extra_dirs = path/to/HomeWindWSAmoled
 ### Component Hierarchy
 ```
 scr_boot (Boot Screen) - "Warming Up" during init
-scr_ap (AP Screen) - "Wifisetup" when captive portal active
+scr_ap (AP Screen) - "Wi-Fi Setup" when captive portal active
 scr_main (Main Screen)
 ├── stack (Flex Column, gap 8, 2 px margin all round)
 │   ├── top (pink block, flex grow, rounded at the bottom; a tap opens the modal)
@@ -113,7 +113,7 @@ scr_main (Main Screen)
 │   └── fan control (132 px: minus | mode, speed, dots | plus)
 └── settings_overlay (full-screen modal)
     ├── QR area (244×244) with qr_code_widget
-    ├── "Scan to Setup Homewind"
+    ├── "Scan to Open Homewind"
     └── Close button (pressed #BD0C50)
 scr_powersave (Screensaver)
 ├── badges
@@ -136,7 +136,7 @@ scr_powersave (Screensaver)
 ### Boot and AP Screens (v1.5.9+)
 - **Layout**: heart, title (Inter Bold 24) and text (Inter Bold 14, 190 px wide) centred in the top 369 px.
 - **Boot Screen**: Shown during device init ("Warming Up", heart icon). Use `powersave_lock()` before init, `powersave_unlock()` when ready.
-- **AP Screen**: Shown when WiFi captive portal is active ("Wifisetup"). Call `homewind_show_ap_screen()` when entering AP mode, `homewind_show_main_screen()` when switching back to STA.
+- **AP Screen**: Shown when WiFi captive portal is active ("Wi-Fi Setup"). Call `homewind_show_ap_screen()` when entering AP mode, `homewind_show_main_screen()` when switching back to STA.
 - **Fan Setup Screen (v1.9.0+)**: Wind icon, "Fan Setup", a hint text, QR code of the device URL and the IP, centred on the screen. Created on the first `homewind_show_setup_screen(ip)`.
 
 **Convenience Function:**
@@ -255,10 +255,10 @@ homewind_set_fan_control_callbacks(
 ### Settings Modal Functions
 
 #### `void homewind_show_ap_screen(void)` / `void homewind_show_main_screen(void)`
-Switch between AP screen ("Wifisetup") and main screen. Call from DisplayManager or app when WiFi mode changes (captive portal vs normal).
+Switch between AP screen ("Wi-Fi Setup") and main screen. Call from DisplayManager or app when WiFi mode changes (captive portal vs normal).
 
 #### `void homewind_show_setup_screen(const char* ip)`
-Shows the fan setup screen with a QR code of `http://<ip>` and the IP; for `NULL` or `""` the QR code is hidden and "Connecting to Wifi..." shows. Call again with a new IP to update it. Under the LVGL lock; lock powersave while it shows (since 1.9.0).
+Shows the fan setup screen with a QR code of `http://<ip>` and the IP; for `NULL` or `""` the QR code is hidden and "Connecting to Wi-Fi..." shows. Call again with a new IP to update it. Under the LVGL lock; lock powersave while it shows (since 1.9.0).
 
 #### `void homewind_set_qr_code_url(const char* url)`
 Updates the QR code URL in the settings modal.
