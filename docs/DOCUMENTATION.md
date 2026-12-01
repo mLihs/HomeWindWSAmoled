@@ -1,6 +1,6 @@
 ---
 title: HomeWindWSAmoled Library Documentation
-version: 1.11.0
+version: 1.12.0
 library_name: HomeWindWSAmoled
 platform: ESP32
 framework: Arduino
@@ -23,7 +23,7 @@ features:
   - QR Code Settings
   - Fan Setup Screen
   - Customizable Breathing Animation
-api_version: 1.11.0
+api_version: 1.12.0
 license: MIT
 author: HomeWind Project
 ---
@@ -115,6 +115,7 @@ scr_main (Main Screen)
 └── settings_overlay (full-screen modal)
     ├── QR area (244×244) with qr_code_widget
     ├── "Scan to Open Homewind"
+    ├── IP (grey, from the QR URL without "http://")
     └── Close button (pressed #BD0C50)
 scr_powersave (Screensaver)
 ├── badges
@@ -918,7 +919,7 @@ typedef enum {
 
 ## Version History
 
-Versions after 1.5.4 are described in [CHANGELOG.md](../CHANGELOG.md). 1.7.0 is the Touch UI redesign (status bar, power and cadence rows, fan control, new screensaver, panel off). 1.8.0 greys out the HR plus/minus keys. 1.9.0 adds the fan setup screen. 1.10.0 shows "Setup Fans" when no fan is stored. 1.11.0 is the current text pass: boot "Starting Homewind...", AP title "Wi-Fi Setup", QR "Scan to Open Homewind", fan setup "Connecting to Wi-Fi...".
+Versions after 1.5.4 are described in [CHANGELOG.md](../CHANGELOG.md). 1.7.0 is the Touch UI redesign (status bar, power and cadence rows, fan control, new screensaver, panel off). 1.8.0 greys out the HR plus/minus keys. 1.9.0 adds the fan setup screen. 1.10.0 shows "Setup Fans" when no fan is stored. 1.11.0 is the current text pass: boot "Starting Homewind...", AP title "Wi-Fi Setup", QR "Scan to Open Homewind", fan setup "Connecting to Wi-Fi...". 1.12.0 shows the IP below the QR modal text.
 
 - **1.5.4** - PSRAM for LVGL & Heap Debug Fix
   - **PSRAM:** Optional LVGL heap in PSRAM via `extras/lv_conf_psram.h`; lv_conf.h snippet and PSRAM.md steps

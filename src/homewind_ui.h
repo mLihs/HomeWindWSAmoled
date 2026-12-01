@@ -168,7 +168,7 @@ void homewind_set_fan_toggle_callback(fan_toggle_callback_t callback);
  * ============================================================================ */
 
 /**
- * @brief Set QR code URL in settings modal
+ * @brief Set QR code URL in settings modal; the label below the QR code shows it without "http://" (the IP)
  */
 void homewind_set_qr_code_url(const char* url);
 

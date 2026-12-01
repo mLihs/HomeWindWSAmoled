@@ -4,6 +4,11 @@ All notable changes to the HomeWindWSAmoled library are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.12.0] - 2026-12-02
+
+### Added
+- QR modal: the IP below "Scan to Open Homewind" (grey, from the URL passed to `homewind_set_qr_code_url()` without "http://"), for typing it in when the QR code cannot be scanned.
+
 ## [1.11.0] - 2026-12-01
 
 ### Changed

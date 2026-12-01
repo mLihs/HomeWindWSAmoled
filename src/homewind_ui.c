@@ -54,6 +54,7 @@ static lv_obj_t *setup_qr = NULL;
 static lv_obj_t *lbl_setup_ip = NULL;
 static lv_obj_t *settings_overlay = NULL;
 static lv_obj_t *qr_code_widget = NULL;
+static lv_obj_t *lbl_qr_ip = NULL;
 
 /* FIX Issue #2: Track modal visibility to skip LVGL updates when not visible */
 static bool settings_modal_visible = false;
@@ -767,6 +768,13 @@ static void create_settings_modal(void)
     lv_obj_set_style_text_line_space(lbl_scan, 3, 0);
     lv_obj_align(lbl_scan, LV_ALIGN_TOP_MID, 0, 282);
 
+    /* IP from the QR URL, between the two-line label (ends at 331) and the close button (starts at 384) */
+    lbl_qr_ip = lv_label_create(settings_overlay);
+    lv_label_set_text(lbl_qr_ip, "");
+    lv_obj_set_style_text_font(lbl_qr_ip, &lv_font_inter_bold_24, 0);
+    lv_obj_set_style_text_color(lbl_qr_ip, lv_color_hex(COLOR_DISCONNECTED), 0);
+    lv_obj_align(lbl_qr_ip, LV_ALIGN_TOP_MID, 0, 344);
+
     /* Close Button */
     lv_obj_t *btn_close = lv_obj_create(settings_overlay);
     lv_obj_set_size(btn_close, 260, 72);
@@ -1144,6 +1152,10 @@ void homewind_set_qr_code_url(const char* url)
     strncpy(qr_code_url, url, sizeof(qr_code_url) - 1);
     qr_code_url[sizeof(qr_code_url) - 1] = '\0';
     lv_qrcode_update(qr_code_widget, qr_code_url, strlen(qr_code_url));
+    if (lbl_qr_ip) {
+        const char *host = strncmp(qr_code_url, "http://", 7) == 0 ? qr_code_url + 7 : qr_code_url;
+        lv_label_set_text(lbl_qr_ip, host);
+    }
 }
 
 void homewind_hide_settings_overlay(void)
