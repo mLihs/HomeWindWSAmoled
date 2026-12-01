@@ -106,6 +106,9 @@ static struct {
     bool is_on;
 } fans[MAX_FANS];
 static lv_obj_t *fan_dots[MAX_FANS];
+static lv_obj_t *fan_center;
+static lv_obj_t *fan_target;
+static lv_obj_t *fan_dots_row;
 static lv_obj_t *lbl_fan_mode;
 static lv_obj_t *lbl_fan_icon;
 static lv_obj_t *lbl_fan_pct;
@@ -166,6 +169,7 @@ static void update_badges(void);
 static void update_hr_widget(void);
 static void update_row(bike_row_t *row);
 static void update_fan_control(void);
+static bool any_fan(void);
 static bool should_skip_main_screen_update(void);
 
 static void start_anim(lv_anim_t *anim, void *var, int32_t from, int32_t to, uint32_t time_ms,
@@ -251,7 +255,7 @@ static void control_event_cb(lv_event_t *e)
                 hr_shift_callback(-1);
             break;
         case CTRL_MODE:
-            if (code == LV_EVENT_PRESSING && !long_press_fired &&
+            if (code == LV_EVENT_PRESSING && !long_press_fired && any_fan() &&
                 lv_tick_elaps(press_start_ms) >= LONG_PRESS_MS) {
                 long_press_fired = true;
                 if (fan_mode_callback) fan_mode_callback();
@@ -533,24 +537,37 @@ static lv_obj_t *create_field_icon(lv_obj_t *field, const char *icon)
     return lbl;
 }
 
+static bool any_fan(void)
+{
+    for (uint8_t i = 0; i < MAX_FANS; i++) {
+        if (fans[i].state != FAN_STATE_NOT_CONFIGURATED) return true;
+    }
+    return false;
+}
+
+static void set_clickable(lv_obj_t *obj, bool on)
+{
+    if (on) lv_obj_add_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+    else lv_obj_clear_flag(obj, LV_OBJ_FLAG_CLICKABLE);
+}
+
+/* Without a fan plus, minus and the mode do nothing; the centre field says "Setup Fans". */
 static void apply_hr_shift_buttons(void)
 {
+    const bool fans_set = any_fan();
+    const bool plus = hr_plus_enabled && fans_set;
+    const bool minus = hr_minus_enabled && fans_set;
     if (lbl_hr_plus) {
         lv_obj_set_style_text_color(lbl_hr_plus,
-            lv_color_hex(hr_plus_enabled ? COLOR_WHITE : COLOR_CONTROL_INACTIVE), 0);
+            lv_color_hex(plus ? COLOR_WHITE : COLOR_CONTROL_INACTIVE), 0);
     }
-    if (btn_hr_plus) {
-        if (hr_plus_enabled) lv_obj_add_flag(btn_hr_plus, LV_OBJ_FLAG_CLICKABLE);
-        else lv_obj_clear_flag(btn_hr_plus, LV_OBJ_FLAG_CLICKABLE);
-    }
+    if (btn_hr_plus) set_clickable(btn_hr_plus, plus);
     if (lbl_hr_minus) {
         lv_obj_set_style_text_color(lbl_hr_minus,
-            lv_color_hex(hr_minus_enabled ? COLOR_WHITE : COLOR_CONTROL_INACTIVE), 0);
+            lv_color_hex(minus ? COLOR_WHITE : COLOR_CONTROL_INACTIVE), 0);
     }
-    if (btn_hr_minus) {
-        if (hr_minus_enabled) lv_obj_add_flag(btn_hr_minus, LV_OBJ_FLAG_CLICKABLE);
-        else lv_obj_clear_flag(btn_hr_minus, LV_OBJ_FLAG_CLICKABLE);
-    }
+    if (btn_hr_minus) set_clickable(btn_hr_minus, minus);
+    if (fan_center) set_clickable(fan_center, fans_set);
 }
 
 static void create_fan_control(lv_obj_t *parent)
@@ -567,18 +584,19 @@ static void create_fan_control(lv_obj_t *parent)
     lv_obj_set_style_bg_color(btn_hr_minus, lv_color_hex(COLOR_CONTROL_PRESSED), LV_STATE_PRESSED);
     lbl_hr_minus = create_field_icon(btn_hr_minus, ICON_MINUS);
 
-    lv_obj_t *center = create_control_field(control, 0, CTRL_MODE);
+    lv_obj_t *center = fan_center = create_control_field(control, 0, CTRL_MODE);
     lv_obj_set_flex_grow(center, 1);
     lv_obj_set_style_bg_color(center, lv_color_hex(COLOR_CONTROL_PRESSED), LV_STATE_PRESSED);
 
     lbl_fan_mode = lv_label_create(center);
     lv_obj_set_style_text_font(lbl_fan_mode, &lv_font_inter_bold_24, 0);
     lv_obj_set_style_text_color(lbl_fan_mode, lv_color_white(), 0);
+    lv_obj_set_style_text_align(lbl_fan_mode, LV_TEXT_ALIGN_CENTER, 0);
     lv_label_set_text(lbl_fan_mode, "Pure");
     /* Visible gaps 20 | mode | 20 | fan icon | 19 | dots | 20 (6 px higher than Figma) */
     lv_obj_align(lbl_fan_mode, LV_ALIGN_TOP_MID, 0, 19);
 
-    lv_obj_t *target = lv_obj_create(center);
+    lv_obj_t *target = fan_target = lv_obj_create(center);
     apply_transparent_container_style(target);
     lv_obj_set_size(target, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
     lv_obj_set_flex_flow(target, LV_FLEX_FLOW_ROW);
@@ -598,7 +616,7 @@ static void create_fan_control(lv_obj_t *parent)
     lv_obj_set_style_pad_bottom(lbl_fan_pct, 1, 0);
     lv_label_set_text(lbl_fan_pct, "0");
 
-    lv_obj_t *dots = create_fan_dots(center, fan_dots);
+    lv_obj_t *dots = fan_dots_row = create_fan_dots(center, fan_dots);
     lv_obj_align(dots, LV_ALIGN_TOP_MID, 0, 100);
 
     btn_hr_plus = create_control_field(control, FAN_SIDE_W, CTRL_PLUS);
@@ -620,14 +638,29 @@ static void update_fan_control(void)
 {
     if ((!fan_control_dirty && !fan_dots_dirty) || should_skip_main_screen_update()) return;
 
-    if (fan_control_dirty) {
+    const bool fans_set = any_fan();
+    if (fan_control_dirty || fan_dots_dirty) {
         fan_control_dirty = false;
-        const bool running = fan_target_on && fan_pct > 0;
-        const lv_color_t color = lv_color_hex(running ? COLOR_GREEN : COLOR_WHITE);
-        lv_label_set_text(lbl_fan_mode, fan_mode_name(fan_mode));
-        lv_obj_set_style_text_color(lbl_fan_icon, color, 0);
-        lv_obj_set_style_text_color(lbl_fan_pct, color, 0);
-        lv_label_set_text_fmt(lbl_fan_pct, "%u", running ? (unsigned)fan_pct : 0u);
+        if (fans_set) {
+            const bool running = fan_target_on && fan_pct > 0;
+            const lv_color_t color = lv_color_hex(running ? COLOR_GREEN : COLOR_WHITE);
+            lv_label_set_text(lbl_fan_mode, fan_mode_name(fan_mode));
+            lv_obj_align(lbl_fan_mode, LV_ALIGN_TOP_MID, 0, 19);
+            lv_obj_align(fan_target, LV_ALIGN_TOP_MID, 0, 54);
+            lv_obj_set_style_text_color(lbl_fan_icon, color, 0);
+            lv_obj_set_style_text_color(lbl_fan_pct, color, 0);
+            lv_label_set_text_fmt(lbl_fan_pct, "%u", running ? (unsigned)fan_pct : 0u);
+            lv_obj_clear_flag(lbl_fan_pct, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_clear_flag(fan_dots_row, LV_OBJ_FLAG_HIDDEN);
+        } else {
+            /* Grey fan icon, "Setup" and "Fans" below it (one line is wider than the 106 px field) */
+            lv_obj_set_style_text_color(lbl_fan_icon, lv_color_hex(COLOR_CONTROL_INACTIVE), 0);
+            lv_obj_add_flag(lbl_fan_pct, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_add_flag(fan_dots_row, LV_OBJ_FLAG_HIDDEN);
+            lv_obj_align(fan_target, LV_ALIGN_TOP_MID, 0, 14);
+            lv_label_set_text(lbl_fan_mode, "Setup\nFans");
+            lv_obj_align(lbl_fan_mode, LV_ALIGN_TOP_MID, 0, 58);
+        }
     }
     if (fan_dots_dirty) {
         fan_dots_dirty = false;

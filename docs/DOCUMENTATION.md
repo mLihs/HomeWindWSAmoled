@@ -52,7 +52,7 @@ HomeWindWSAmoled is an Arduino library for ESP32-based fitness/cycling devices f
 - **Status Bar**: pink, one block with the HR card; "APP" and "Trainer" badges (grey with white text, orange, green) and the settings gear
 - **HR Card**: Heart rate value and sensor name, or sensor name and "Disconnected", or "Add Sensors"; grows when rows are hidden
 - **Power and Cadence Rows**: Source name and "210 W" / "85 RPM", or "Disconnected"; hidden without a source
-- **Fan Control**: Minus | mode, fan speed and four fan dots | plus. Plus/minus shift the HR range, a long press on the mode field changes the mode (the application decides)
+- **Fan Control**: Minus | mode, fan speed and four fan dots | plus. Plus/minus shift the HR range, a long press on the mode field changes the mode (the application decides). With all four slots `FAN_STATE_NOT_CONFIGURATED` the field shows a grey fan icon and "Setup Fans"; plus, minus and the long press do nothing
 - **Settings Modal**: QR code-based device setup with animated overlay
 - **Power Save Modes**: Active, Dimmed, Screensaver (soft powersave) and Panel Off with automatic transitions
 - **Touch Screen Support**: Full touch interaction with FT3168 controller
@@ -374,6 +374,8 @@ Both rows show the source name (Inter Bold 14, cut off at the right edge) above 
 | `FAN_STATE_INACTIVE` | white (configured, no info yet) |
 | `FAN_STATE_ERROR` | orange `COLOR_WARNING` |
 | `FAN_STATE_ACTIVE` | green `COLOR_GREEN` while `is_on`, else white |
+
+With all four slots `FAN_STATE_NOT_CONFIGURATED` the centre field shows a grey fan icon (`COLOR_CONTROL_INACTIVE`) and "Setup" / "Fans" on two lines instead of mode, speed and dots; plus and minus are greyed out and, like the long press, ignored.
 
 ---
 

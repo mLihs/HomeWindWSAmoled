@@ -4,6 +4,11 @@ All notable changes to the HomeWindWSAmoled library are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.10.0] - 2026-12-01
+
+### Added
+- Fan control without fans: when all four slots are `FAN_STATE_NOT_CONFIGURATED`, the centre field shows a grey fan icon and "Setup" / "Fans" instead of mode, speed and dots. Plus and minus are greyed out and ignored, the long press on the centre does nothing. No API change; the application already reports empty slots.
+
 ## [1.9.0] - 2026-12-01
 
 ### Added
