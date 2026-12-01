@@ -1,6 +1,6 @@
 ---
 title: HomeWindWSAmoled Library Documentation
-version: 1.7.1
+version: 1.11.0
 library_name: HomeWindWSAmoled
 platform: ESP32
 framework: Arduino
@@ -21,8 +21,9 @@ features:
   - Power Save Modes (screensaver, panel off)
   - Touch Screen Support
   - QR Code Settings
+  - Fan Setup Screen
   - Customizable Breathing Animation
-api_version: 1.7.0
+api_version: 1.11.0
 license: MIT
 author: HomeWind Project
 ---
@@ -917,7 +918,7 @@ typedef enum {
 
 ## Version History
 
-Versions after 1.5.4 are described in [CHANGELOG.md](../CHANGELOG.md); 1.7.0 is the Touch UI redesign (status bar, power and cadence rows, fan control, new screensaver, panel off).
+Versions after 1.5.4 are described in [CHANGELOG.md](../CHANGELOG.md). 1.7.0 is the Touch UI redesign (status bar, power and cadence rows, fan control, new screensaver, panel off). 1.8.0 greys out the HR plus/minus keys. 1.9.0 adds the fan setup screen. 1.10.0 shows "Setup Fans" when no fan is stored. 1.11.0 is the current text pass: boot "Starting Homewind...", AP title "Wi-Fi Setup", QR "Scan to Open Homewind", fan setup "Connecting to Wi-Fi...".
 
 - **1.5.4** - PSRAM for LVGL & Heap Debug Fix
   - **PSRAM:** Optional LVGL heap in PSRAM via `extras/lv_conf_psram.h`; lv_conf.h snippet and PSRAM.md steps
