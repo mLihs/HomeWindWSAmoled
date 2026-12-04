@@ -4,6 +4,17 @@ All notable changes to the HomeWindWSAmoled library are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.13.1] - 2026-12-04
+
+### Added
+- Update screen: three dots after "Updating" fill from one to three in a loop (every 400 ms). "Updating" stays centred.
+
+### Fixed
+- Update screen: the gear did not show (icon 56 has no gear). New `lv_font_icon_70` with only the gear, 50 px wide like the heart on the other screens.
+
+### Changed
+- Icon fonts only contain the glyphs in use: icon 56 drops 2 (check) and 3 (!), icon 36 drops 1–4 (hearts, check, !). Line heights unchanged; with the new gear font the firmware is about as large as before.
+
 ## [1.13.0] - 2026-12-04
 
 ### Added

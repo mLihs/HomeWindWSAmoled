@@ -89,7 +89,7 @@ patch_lvgl_include "$FILE"
 
 
 #####################################
-# 56px Icons – 1 Herz, 2 Haken, 3 !, 4 Herz getrennt, 5 Kurbel, 6 Lüfter, 9 Blitz (Screensaver)
+# 56px Icons – 1 Herz, 4 Herz getrennt, 5 Kurbel, 6 Lüfter, 9 Blitz (Screensaver, Boot, Fan Setup)
 #####################################
 FILE="$OUTDIR/lv_font_icon_56.c"
 lv_font_conv \
@@ -97,7 +97,7 @@ lv_font_conv \
   --size 56 \
   --bpp 4 \
   --format lvgl \
-  --range 49-54,57 \
+  --range 49,52-54,57 \
   --no-compress \
   --output "$FILE"
 
@@ -106,7 +106,24 @@ patch_lvgl_include "$FILE"
 
 
 #####################################
-# 36px Icons – 1-6 wie 56, 7 plus, 8 minus, 9 Blitz, : Zahnrad (add_icons.py)
+# 70px Icon – nur : Zahnrad (Update-Screen, so breit wie das Herz in 56)
+#####################################
+FILE="$OUTDIR/lv_font_icon_70.c"
+lv_font_conv \
+  --font "FanFont.ttf" \
+  --size 70 \
+  --bpp 4 \
+  --format lvgl \
+  --range 58 \
+  --no-compress \
+  --output "$FILE"
+
+patch_font_name "$FILE" "lv_font_icon_70"
+patch_lvgl_include "$FILE"
+
+
+#####################################
+# 36px Icons – 5 Kurbel, 6 Lüfter, 7 plus, 8 minus, 9 Blitz, : Zahnrad (add_icons.py)
 #####################################
 FILE="$OUTDIR/lv_font_icon_36.c"
 lv_font_conv \
@@ -114,7 +131,7 @@ lv_font_conv \
   --size 32 \
   --bpp 4 \
   --format lvgl \
-  --range 49-58 \
+  --range 53-58 \
   --no-compress \
   --output "$FILE"
 

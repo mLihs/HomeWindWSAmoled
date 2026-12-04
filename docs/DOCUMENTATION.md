@@ -257,7 +257,7 @@ homewind_set_fan_control_callbacks(
 ### Settings Modal Functions
 
 #### `void homewind_show_update_screen(void)` (since 1.13.0)
-Firmware update screen: gear icon, "Updating", "Do not power off". No progress bar. Created on the first call. Call under the LVGL lock and lock powersave while it shows; it stays until reboot.
+Firmware update screen: gear icon, "Updating" with three dots that fill in a loop, "Do not power off". No progress bar. Created on the first call. Call under the LVGL lock and lock powersave while it shows; it stays until reboot.
 
 #### `void homewind_show_ap_screen(void)` / `void homewind_show_main_screen(void)`
 Switch between AP screen ("Wi-Fi Setup") and main screen. Call from DisplayManager or app when WiFi mode changes (captive portal vs normal).
@@ -498,14 +498,14 @@ set_state_active();               // Force active state
 
 ### Icon Font Mapping (`ui_style_helpers.h`)
 - **"1" `ICON_HEART`**: Heart
-- **"2"**: Checkmark (unused since 1.7.0)
-- **"3"**: Error "!" (unused since 1.7.0)
+- **"2"**: Checkmark (unused since 1.7.0; only in `FanFont.ttf` since 1.13.1)
+- **"3"**: Error "!" (unused since 1.7.0; only in `FanFont.ttf` since 1.13.1)
 - **"4" `ICON_HEART_OFF`**: Disconnected heart (HR card and screensaver)
 - **"5" `ICON_CRANK`**: Crank (cadence)
 - **"6" `ICON_FAN`**: Fan / wind
 - **"7" `ICON_PLUS`**, **"8" `ICON_MINUS`**: Fan control (since 1.7.0)
 - **"9" `ICON_BOLT`**: Power (since 1.7.0)
-- **":" `ICON_GEAR`**: Settings (since 1.7.0)
+- **":" `ICON_GEAR`**: Settings (since 1.7.0), update screen (`lv_font_icon_70`, since 1.13.1)
 
 New glyphs go into `fonts/FanFont.ttf` with `fonts/add_icons.py`, then `fonts/generate_fonts.sh`.
 
@@ -531,6 +531,7 @@ HomeWindWSAmoled/
 │   └── fonts/                    # Font files directory
 │       ├── lv_font_icon_36.c
 │       ├── lv_font_icon_56.c
+│       ├── lv_font_icon_70.c
 │       ├── lv_font_inter_black_64.c
 │       ├── lv_font_inter_bold_14.c
 │       ├── lv_font_inter_bold_20.c
@@ -727,7 +728,7 @@ All widgets follow this pattern:
 
 #### Icon Font Implementation
 - Icons use ASCII characters mapped to the icon font (`ICON_*` in `ui_style_helpers.h`, see [Icon Font Mapping](#icon-font-mapping-ui_style_helpersh))
-- HR card and screensaver: `lv_font_icon_56`; rows, fan control and status bar: `lv_font_icon_36`
+- HR card and screensaver: `lv_font_icon_56`; rows, fan control and status bar: `lv_font_icon_36`; update screen gear: `lv_font_icon_70`
 
 #### Thread Safety
 - All UI updates should be called from LVGL task context

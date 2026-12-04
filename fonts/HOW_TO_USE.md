@@ -61,8 +61,9 @@ node /pfad/zu/lv_font_conv/bin/lv_font_conv.js ...
 | `lv_font_inter_bold_24.c` | Inter_18pt-Bold.ttf | 24px | wie Bold 14 | wie Bold 14 |
 | `lv_font_inter_regular_20.c` | Inter_18pt-Regular.ttf | 20px | 32, 48–57, 65–90, 97–122 | wie oben |
 | `lv_font_inter_regular_24.c` | Inter_18pt-Regular.ttf | 24px | 32, 48–57, 65–90, 97–122 | wie oben |
-| `lv_font_icon_56.c` | FanFont.ttf | 56px | 49–54, 57 | Icons `1`–`6` (Herz, Haken, !, Herz getrennt, Kurbel, Lüfter) und `9` (Blitz), HR-Karte und Screensaver |
-| `lv_font_icon_36.c` | FanFont.ttf | 32px | 49–58 | Icons `1`–`:` (zusätzlich Plus `7`, Minus `8`, Blitz `9`, Zahnrad `:`) |
+| `lv_font_icon_56.c` | FanFont.ttf | 56px | 49, 52–54, 57 | Icons `1` (Herz), `4` (Herz getrennt), `5` (Kurbel), `6` (Lüfter), `9` (Blitz): HR-Karte, Boot, Screensaver, Fan Setup |
+| `lv_font_icon_36.c` | FanFont.ttf | 32px | 53–58 | Icons `5` (Kurbel), `6` (Lüfter), `7` (Plus), `8` (Minus), `9` (Blitz), `:` (Zahnrad) |
+| `lv_font_icon_70.c` | FanFont.ttf | 70px | 58 | nur `:` (Zahnrad) für den Update-Screen, 50 px breit wie das Herz in 56 |
 
 Neue Icons kommen mit `add_icons.py` in `FanFont.ttf` (fontTools, Pfade aus Figma), danach `generate_fonts.sh`.
 

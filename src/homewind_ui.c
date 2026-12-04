@@ -20,6 +20,7 @@ LV_FONT_DECLARE(lv_font_inter_bold_24);
 
 LV_FONT_DECLARE(lv_font_icon_36);
 LV_FONT_DECLARE(lv_font_icon_56);
+LV_FONT_DECLARE(lv_font_icon_70);
 
 
 /* --- Design Tokens --- */
@@ -796,9 +797,9 @@ static void create_settings_modal(void)
     lv_obj_set_style_translate_y(lbl_close, 2, 0);
 }
 
-/* --- Boot / AP / Update: icon, title, body centred in the top 369 px --- */
-static void create_boot_ap_column(lv_obj_t *scr, const char *icon, const char *title,
-                                 const char *body)
+/* --- Boot / AP / Update: icon, title, body centred in the top 369 px; returns the icon label --- */
+static lv_obj_t *create_boot_ap_column(lv_obj_t *scr, const char *icon, const char *title,
+                                       const char *body)
 {
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(scr, lv_color_hex(COLOR_BG_APP), 0);
@@ -834,6 +835,7 @@ static void create_boot_ap_column(lv_obj_t *scr, const char *icon, const char *t
     lv_obj_set_style_pad_top(lbl_body, 10, 0);
     lv_obj_set_width(lbl_body, 190);
     lv_label_set_long_mode(lbl_body, LV_LABEL_LONG_WRAP);
+    return lbl_icon;
 }
 
 static void create_boot_screen(void)
@@ -851,11 +853,31 @@ static void create_ap_screen(void)
 }
 
 /* --- Firmware update (no progress bar; stays until reboot) --- */
+static void update_dots_cb(lv_timer_t *t)
+{
+    static const char *const dots[] = {".", "..", "..."};
+    static uint8_t step = 0;
+    step = (step + 1) % 3;
+    lv_label_set_text_static((lv_obj_t *)t->user_data, dots[step]);
+}
+
 static void create_update_screen(void)
 {
     scr_update = lv_obj_create(NULL);
-    create_boot_ap_column(scr_update, ICON_GEAR, "Updating",
-                          "Do not power off");
+    lv_obj_t *icon = create_boot_ap_column(scr_update, ICON_GEAR, "Updating", "Do not power off");
+    lv_obj_set_style_text_font(icon, &lv_font_icon_70, 0);  /* gear 50 px wide like the heart */
+
+    /* Dots outside the flex layout so "Updating" stays centred */
+    lv_obj_t *cont = lv_obj_get_parent(icon);
+    lv_obj_t *title = lv_obj_get_child(cont, 1);
+    lv_obj_t *lbl_dots = lv_label_create(cont);
+    lv_obj_add_flag(lbl_dots, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_label_set_text_static(lbl_dots, ".");
+    lv_obj_set_style_text_font(lbl_dots, &lv_font_inter_bold_24, 0);
+    lv_obj_set_style_text_color(lbl_dots, lv_color_hex(COLOR_WHITE), 0);
+    lv_obj_update_layout(scr_update);
+    lv_obj_align_to(lbl_dots, title, LV_ALIGN_OUT_RIGHT_BOTTOM, 0, 0);
+    lv_timer_create(update_dots_cb, 400, lbl_dots);
 }
 
 /* --- Main Screen: (44 + HR, grows) + 56 + 56 + 132, gap 8 --- */

@@ -7,7 +7,7 @@
 
 LV_FONT_DECLARE(lv_font_inter_bold_14);
 
-/* Icon font glyphs (lv_font_icon_36 has all, lv_font_icon_56 1-6 and 9; fonts/add_icons.py) */
+/* Icon font glyphs (lv_font_icon_36: 5-9 and ":", lv_font_icon_56: 1, 4, 5, 6, 9, lv_font_icon_70: ":"; fonts/add_icons.py) */
 #define ICON_HEART      "1"
 #define ICON_HEART_OFF  "4"
 #define ICON_CRANK      "5"
