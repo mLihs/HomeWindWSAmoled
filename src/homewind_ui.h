@@ -197,6 +197,13 @@ void homewind_show_ap_screen(void);
 void homewind_show_main_screen(void);
 
 /**
+ * @brief Firmware update screen (since 1.13.0): gear icon, "Updating", "Do not power off"
+ * @note No progress bar. Call under the LVGL lock; created on the first call. Lock powersave
+ *       while it shows. Stays until reboot.
+ */
+void homewind_show_update_screen(void);
+
+/**
  * @brief Fan setup screen (since 1.9.0): wind icon, "Fan Setup", hint text, QR code of http://<ip>, the IP
  * @param ip Device IP; NULL or "" hides the QR code and shows "Connecting to Wifi..."
  * @note Call under the LVGL lock; created on the first call. Lock powersave while it shows.

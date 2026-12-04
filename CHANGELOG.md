@@ -4,6 +4,11 @@ All notable changes to the HomeWindWSAmoled library are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [1.13.0] - 2026-12-04
+
+### Added
+- `homewind_show_update_screen()`: gear icon, "Updating", "Do not power off" (no progress bar). Created on the first call. Call under the LVGL lock and lock powersave while it shows.
+
 ## [1.12.0] - 2026-12-02
 
 ### Added

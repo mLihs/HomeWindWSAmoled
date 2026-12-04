@@ -256,6 +256,9 @@ homewind_set_fan_control_callbacks(
 
 ### Settings Modal Functions
 
+#### `void homewind_show_update_screen(void)` (since 1.13.0)
+Firmware update screen: gear icon, "Updating", "Do not power off". No progress bar. Created on the first call. Call under the LVGL lock and lock powersave while it shows; it stays until reboot.
+
 #### `void homewind_show_ap_screen(void)` / `void homewind_show_main_screen(void)`
 Switch between AP screen ("Wi-Fi Setup") and main screen. Call from DisplayManager or app when WiFi mode changes (captive portal vs normal).
 

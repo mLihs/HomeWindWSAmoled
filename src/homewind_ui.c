@@ -48,6 +48,7 @@ LV_FONT_DECLARE(lv_font_icon_56);
 lv_obj_t *scr_main;  // Made non-static for powersave module access
 static lv_obj_t *scr_boot = NULL;
 static lv_obj_t *scr_apmode = NULL;
+static lv_obj_t *scr_update = NULL;
 static lv_obj_t *scr_setup = NULL;
 static lv_obj_t *setup_qr_area = NULL;
 static lv_obj_t *setup_qr = NULL;
@@ -795,8 +796,9 @@ static void create_settings_modal(void)
     lv_obj_set_style_translate_y(lbl_close, 2, 0);
 }
 
-/* --- Boot and AP Screen: heart, title, body centred in the top 369 px --- */
-static void create_boot_ap_column(lv_obj_t *scr, const char *title, const char *body)
+/* --- Boot / AP / Update: icon, title, body centred in the top 369 px --- */
+static void create_boot_ap_column(lv_obj_t *scr, const char *icon, const char *title,
+                                 const char *body)
 {
     lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_set_style_bg_color(scr, lv_color_hex(COLOR_BG_APP), 0);
@@ -809,9 +811,9 @@ static void create_boot_ap_column(lv_obj_t *scr, const char *title, const char *
     lv_obj_set_flex_align(cont, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_row(cont, 0, 0);
 
-    /* Heart 50 × 45 from icon 56 */
+    /* Icon 56 (heart / gear): 50 × 45 for the heart */
     lv_obj_t *lbl_icon = lv_label_create(cont);
-    lv_label_set_text(lbl_icon, ICON_HEART);
+    lv_label_set_text(lbl_icon, icon);
     lv_obj_set_style_text_font(lbl_icon, &lv_font_icon_56, 0);
     lv_obj_set_style_text_color(lbl_icon, lv_color_hex(COLOR_ACCENT), 0);
 
@@ -837,15 +839,23 @@ static void create_boot_ap_column(lv_obj_t *scr, const char *title, const char *
 static void create_boot_screen(void)
 {
     scr_boot = lv_obj_create(NULL);
-    create_boot_ap_column(scr_boot, "Warming Up", "Starting Homewind...");
+    create_boot_ap_column(scr_boot, ICON_HEART, "Warming Up", "Starting Homewind...");
 }
 
 /* --- AP Screen (Wifisetup) --- */
 static void create_ap_screen(void)
 {
     scr_apmode = lv_obj_create(NULL);
-    create_boot_ap_column(scr_apmode, "Wi-Fi Setup",
+    create_boot_ap_column(scr_apmode, ICON_HEART, "Wi-Fi Setup",
                           "Go to Wifi and Connect to the Homewind Device to Setup Wifi");
+}
+
+/* --- Firmware update (no progress bar; stays until reboot) --- */
+static void create_update_screen(void)
+{
+    scr_update = lv_obj_create(NULL);
+    create_boot_ap_column(scr_update, ICON_GEAR, "Updating",
+                          "Do not power off");
 }
 
 /* --- Main Screen: (44 + HR, grows) + 56 + 56 + 132, gap 8 --- */
@@ -907,6 +917,12 @@ void homewind_show_ap_screen(void)
     if (scr_apmode) {
         lv_scr_load(scr_apmode);
     }
+}
+
+void homewind_show_update_screen(void)
+{
+    if (!scr_update) create_update_screen();
+    if (lv_scr_act() != scr_update) lv_scr_load(scr_update);
 }
 
 /* --- Fan Setup Screen: wind icon, title, text, QR code, IP centred on the screen --- */
