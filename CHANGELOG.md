@@ -4,6 +4,13 @@ All notable changes to the HomeWindWSAmoled library are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
+## [Unreleased]
+
+### Changed
+- LICENSE: copyright holder is Martin Lihs (was "HomeWind Project").
+- README: License section (MIT).
+- `library.properties`: url points to the GitHub repository (was github.com/homewind); author and maintainer Martin Lihs.
+
 ## [1.13.1] - 2026-12-04
 
 ### Added
