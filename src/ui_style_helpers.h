@@ -48,8 +48,9 @@ static inline lv_obj_t *create_badge(lv_obj_t *parent, const char *text)
     return badge;
 }
 
-/* "APP" and "Trainer" badges in a row (gap 8) */
-static inline lv_obj_t *create_badge_row(lv_obj_t *parent, lv_obj_t **app, lv_obj_t **trainer)
+/* "APP", "Trainer" and "VRC" badges in a row (gap 8); the VRC badge starts hidden */
+static inline lv_obj_t *create_badge_row(lv_obj_t *parent, lv_obj_t **app, lv_obj_t **trainer,
+                                         lv_obj_t **vrc)
 {
     lv_obj_t *row = lv_obj_create(parent);
     apply_transparent_container_style(row);
@@ -58,6 +59,8 @@ static inline lv_obj_t *create_badge_row(lv_obj_t *parent, lv_obj_t **app, lv_ob
     lv_obj_set_style_pad_column(row, 8, 0);
     *app = create_badge(row, "APP");
     *trainer = create_badge(row, "Trainer");
+    *vrc = create_badge(row, "");
+    lv_obj_add_flag(*vrc, LV_OBJ_FLAG_HIDDEN);
     return row;
 }
 
@@ -71,6 +74,23 @@ static inline void set_badge(lv_obj_t *badge, badge_state_t state)
                          : state == BADGE_ORANGE ? COLOR_WARNING : COLOR_BADGE_GREY;
     lv_obj_set_style_bg_color(badge, lv_color_hex(color), 0);
     lv_obj_set_style_text_color(badge, state == BADGE_GREY ? lv_color_white() : lv_color_black(), 0);
+    lv_obj_clear_flag(badge, LV_OBJ_FLAG_HIDDEN);
+}
+
+static inline void set_vrc_badge(lv_obj_t *badge, vrc_mode_t mode)
+{
+    static const char *const text[] = {"", "VRC Off", "VRC Touch", "VRC Karoo"};
+    if (mode == VRC_MODE_HIDDEN) {
+        lv_obj_add_flag(badge, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const uint32_t bg = mode == VRC_MODE_TOUCH ? COLOR_BADGE_VRC_TOUCH
+                      : mode == VRC_MODE_KAROO ? COLOR_BADGE_VRC_KAROO : COLOR_BADGE_VRC_OFF;
+    const lv_color_t fg = mode == VRC_MODE_TOUCH ? lv_color_black()
+                        : mode == VRC_MODE_KAROO ? lv_color_white() : lv_color_hex(COLOR_BADGE_VRC_OFF_TEXT);
+    lv_label_set_text_static(badge, text[mode]);
+    lv_obj_set_style_bg_color(badge, lv_color_hex(bg), 0);
+    lv_obj_set_style_text_color(badge, fg, 0);
     lv_obj_clear_flag(badge, LV_OBJ_FLAG_HIDDEN);
 }
 

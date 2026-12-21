@@ -8,16 +8,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - Virtual Ride Control:
-  - "VRC Off" / "VRC Touch" / "VRC Karoo" badge after "Trainer" (`homewind_set_vrc_mode()`, hidden by default).
-  - Control page as a state of the main screen: a left swipe shows it, a right swipe goes back. Black status bar, "Shifting and steering:" with the state or the app (`homewind_set_vrc_status()`), steer bar (`homewind_set_vrc_steer()`), turn left | turn right, shift down | "Gear" | shift up.
+  - "VRC Off" / "VRC Touch" / "VRC Karoo" badge after "Trainer" on the main screen, the control page and the screensaver (`homewind_set_vrc_mode()`, hidden by default).
+  - Control page as a state of the main screen: a left swipe shows it while an app is connected (`VRC_STATE_APP`), a right swipe goes back; a lost app leaves the page shown. Black status bar, "Shifting and steering:" with the state or the app (`homewind_set_vrc_status()`), steer bar (`homewind_set_vrc_steer()`) centred between the status lines and the turn row, turn left | turn right (134 px), shift down | "Gear" | shift up (132 px like the fan control, so the bottom row stays in place when swiping).
   - `homewind_set_vrc_callbacks()`: a tap on a tile (on release, `VRC_MODE_TOUCH` only, page shown) and page shown or left. With `VRC_MODE_KAROO` the tiles are grey and send nothing. A press held on the page while the mode changes sends nothing.
   - App name bytes outside printable ASCII and `$ ( ) [ ] { } |` and the backtick (no glyph in Inter Bold 24) show as "?".
 - `powersave_hold()`: the main screen neither dims nor goes to the screensaver while held.
 - Icon 56: arrows left ";" (`ICON_ARROW`, Figma 1670:1541) and right "<" (`ICON_ARROW_RIGHT`, the same path turned by 180 degrees in `add_icons.py`) in `FanFont.ttf`; `add_icons.py` takes icons drawn in a frame other than 32 px.
 
 ### Changed
+- Main screen as in Figma (Settings Variant D): black status bar, then the pink HR card 8 px below it, rounded on all corners (was one pink block with the status bar, rounded at the bottom). The HR card is 132, 196 or 260 px high (was 140, 204 or 268); a tap on the status bar or the HR card opens the QR modal.
 - Badges are 23 px high with 5 px left and right (were 28 px and 10 px, Figma padding), so three badges fit next to the gear. The badge row moved from y 13 to 15 (main screen and screensaver); the text stays where it was.
-- A press that turns into a swipe no longer triggers a not yet triggered action of the control it started on (also a tap on the pink block that ends in a swipe opens no QR modal). After a swipe or a wake the rest of a touch triggers nothing more until release.
+- A press that turns into a swipe no longer triggers a not yet triggered action of the control it started on (also a tap on the status bar or the HR card that ends in a swipe opens no QR modal). After a swipe or a wake the rest of a touch triggers nothing more until release.
 - A press on the main screen background (gaps, inactive fields) stays there: moving onto a control no longer presses it.
 - LICENSE: copyright holder is Martin Lihs (was "HomeWind Project").
 - README: License section (MIT).

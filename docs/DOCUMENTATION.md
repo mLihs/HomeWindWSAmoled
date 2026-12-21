@@ -51,9 +51,9 @@ author: HomeWind Project
 HomeWindWSAmoled is an Arduino library for ESP32-based fitness/cycling devices featuring AMOLED display support, LVGL graphics, and intelligent power management.
 
 ### Key Features
-- **Status Bar**: pink, one block with the HR card; "APP" and "Trainer" badges (grey with white text, orange, green), the "VRC Off" / "VRC Touch" / "VRC Karoo" badge and the settings gear
-- **Virtual Ride Control Page**: a left swipe on the main screen shows it, a right swipe goes back. Status lines, steer bar, turn left | turn right, shift down | "Gear" | shift up
-- **HR Card**: Heart rate value and sensor name, or sensor name and "Disconnected", or "Add Sensors"; grows when rows are hidden
+- **Status Bar**: black; "APP" and "Trainer" badges (grey with white text, orange, green), the "VRC Off" / "VRC Touch" / "VRC Karoo" badge and the settings gear
+- **Virtual Ride Control Page**: a left swipe on the main screen shows it while an app is connected, a right swipe goes back. Status lines, steer bar, turn left | turn right, shift down | "Gear" | shift up
+- **HR Card**: pink, rounded; Heart rate value and sensor name, or sensor name and "Disconnected", or "Add Sensors"; grows when rows are hidden
 - **Power and Cadence Rows**: Source name and "210 W" / "85 RPM", or "Disconnected"; hidden without a source
 - **Fan Control**: Minus | mode, fan speed and four fan dots | plus. Plus/minus shift the HR range, a long press on the mode field changes the mode (the application decides). With all four slots `FAN_STATE_NOT_CONFIGURATED` the field shows a grey fan icon and "Setup Fans"; plus, minus and the long press do nothing
 - **Settings Modal**: QR code-based device setup with animated overlay
@@ -108,25 +108,24 @@ scr_boot (Boot Screen) - "Warming Up" during init
 scr_ap (AP Screen) - "Wi-Fi Setup" when captive portal active
 scr_main (Main Screen)
 ├── stack (Flex Column, gap 8, 2 px margin all round)
-│   ├── top (pink block, flex grow, rounded at the bottom; a tap opens the modal)
-│   │   ├── status bar (44 px: APP, Trainer and VRC badges 23 px high, settings gear)
-│   │   └── card_hr (HR card, flex grow: 140, 204 or 268 px)
+│   ├── status bar (black, 44 px: APP, Trainer and VRC badges 23 px high, settings gear; a tap opens the modal)
+│   ├── card_hr (pink HR card, rounded, flex grow: 132, 196 or 260 px; a tap opens the modal)
 │   ├── power row (56 px, hidden without a source)
 │   ├── cadence row (56 px, hidden without a source)
 │   └── fan control (132 px: minus | mode, speed, dots | plus)
 ├── vrc_page (control page, hidden; while shown the stack is hidden, its rows keep their state)
 │   ├── status bar (black, same badges and gear; a tap opens the modal)
 │   ├── "Shifting and steering:" (Inter Bold 14) and the state or app name (Inter Bold 24)
-│   ├── steer bar (198×16, green 16 px dot)
+│   ├── steer bar (198×16, green 16 px dot; centred between the status lines and the turn row)
 │   ├── turn row (134 px: arrow left | arrow right)
-│   └── shift row (160 px: minus | "Gear" 68 px | plus)
+│   └── shift row (132 px like the fan control: minus | "Gear" 68 px | plus)
 └── settings_overlay (full-screen modal)
     ├── QR area (244×244) with qr_code_widget
     ├── "Scan to Open Homewind"
     ├── IP (grey, from the QR URL without "http://")
     └── Close button (pressed #BD0C50)
 scr_powersave (Screensaver)
-├── badges
+├── badges (APP, Trainer, VRC)
 └── grid: HR | power, cadence (side by side) | fans
 ```
 
@@ -231,7 +230,7 @@ homewind_set_power_row(ROW_HIDDEN, NULL, 0);
 void homewind_set_badges(badge_state_t app, badge_state_t trainer);
 ```
 
-`BADGE_HIDDEN`, `BADGE_GREY` (set up, not connected yet), `BADGE_ORANGE` (was connected, now lost), `BADGE_GREEN` (connected). The screensaver shows the same badges.
+`BADGE_HIDDEN`, `BADGE_GREY` (set up, not connected yet), `BADGE_ORANGE` (was connected, now lost), `BADGE_GREEN` (connected). The screensaver shows the same badges, the VRC badge included.
 
 ### Fan Control (since v1.7.0)
 
@@ -271,7 +270,7 @@ void homewind_set_vrc_steer(int16_t steer);
 void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
 ```
 
-- `homewind_set_vrc_mode()`: the VRC badge after "Trainer" and the control page.
+- `homewind_set_vrc_mode()`: the VRC badge after "Trainer" (main screen, control page and screensaver) and the control page.
   - `VRC_MODE_HIDDEN` (default): no badge, no page.
   - `VRC_MODE_OFF`: "VRC Off" (#1E2733, grey text), no page.
   - `VRC_MODE_TOUCH`: "VRC Touch" (#05B3F3, black text), page with active tiles.
@@ -283,8 +282,8 @@ void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callbac
   - `command(vrc_command_t)`: a tap on a tile (`VRC_SHIFT_UP`, `VRC_SHIFT_DOWN`, `VRC_TURN_LEFT`, `VRC_TURN_RIGHT`), on release, only with `VRC_MODE_TOUCH` and the page shown. It runs in the LVGL task with the LVGL lock held: only queue the command there.
   - `page(bool shown)`: the page was shown or left. From a swipe in the LVGL task; from `homewind_set_vrc_mode()` in the caller's task.
   - A press that wakes the display, turns into a swipe or moves more than 10 px on a tile sends nothing. After a wake or a swipe the rest of the touch is ignored until release, so it also cancels the tap of the other controls. A press held on the page while `homewind_set_vrc_mode()` changes the mode sends nothing.
-- Swipes: left on the main screen shows the page (`VRC_MODE_TOUCH` or `VRC_MODE_KAROO`), right goes back; not while the settings modal is open. Taps on the "Gear" field and the steer bar do nothing; a press that starts there or between the controls stays on the screen background and presses no control it moves onto.
-- Call all four under the LVGL lock. The screensaver shows no VRC badge.
+- Swipes: left on the main screen shows the page (`VRC_MODE_TOUCH` or `VRC_MODE_KAROO`, and `VRC_STATE_APP`), right goes back; not while the settings modal is open. If the app is lost while the page is shown, the page stays with the new status until a right swipe. Taps on the "Gear" field and the steer bar do nothing; a press that starts there or between the controls stays on the screen background and presses no control it moves onto.
+- Call all four under the LVGL lock.
 
 ### Settings Modal Functions
 
@@ -518,7 +517,7 @@ set_state_active();               // Force active state
 #define LONG_PRESS_MS    700  // mode field
 #define VRC_STEER_W      198  // control page: steer bar, dot 16 px
 #define VRC_TURN_H       134
-#define VRC_SHIFT_H      160
+#define VRC_SHIFT_H      FAN_CONTROL_H  // 132: the bottom row stays in place when swiping
 #define VRC_GEAR_W       68
 #define TAP_SLOP         10   // a tile press that moves further sends nothing
 ```

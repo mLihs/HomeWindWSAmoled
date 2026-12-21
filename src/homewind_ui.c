@@ -45,7 +45,7 @@ LV_FONT_DECLARE(lv_font_icon_70);
 #define VRC_STEER_DOT           16
 #define VRC_STEER_TRAVEL        ((VRC_STEER_W - VRC_STEER_DOT) / 2)  // dot centre to bar end: 91
 #define VRC_TURN_H              134
-#define VRC_SHIFT_H             160
+#define VRC_SHIFT_H             FAN_CONTROL_H   // the bottom row stays in place when swiping
 #define VRC_GEAR_W              68      // the shift tiles take the rest (100, Figma 102)
 #define TAP_SLOP                10      // a tile press that moves farther is a swipe
 
@@ -274,11 +274,12 @@ static void animate_overlay_out(void)
                anim_overlay_out_ready_cb, NULL);
 }
 
-/* Swipe (reaches scr_main from any child): left opens the control page, right leaves it */
+/* Swipe (reaches scr_main from any child): left opens the control page while an app is
+ * connected, right leaves it. A lost app leaves the page shown. */
 static void handle_gesture(lv_dir_t dir)
 {
     if (settings_modal_visible) return;
-    if (dir == LV_DIR_LEFT && vrc_mode >= VRC_MODE_TOUCH) show_vrc_page(true);
+    if (dir == LV_DIR_LEFT && vrc_mode >= VRC_MODE_TOUCH && vrc_state == VRC_STATE_APP) show_vrc_page(true);
     else if (dir == LV_DIR_RIGHT) show_vrc_page(false);
 }
 
@@ -366,9 +367,7 @@ static lv_obj_t *create_status_bar(lv_obj_t *parent, status_badges_t *b)
     apply_transparent_container_style(bar);
     lv_obj_set_size(bar, LV_PCT(100), STATUS_BAR_H);
 
-    lv_obj_t *badges = create_badge_row(bar, &b->app, &b->trainer);
-    b->vrc = create_badge(badges, "");
-    lv_obj_add_flag(b->vrc, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *badges = create_badge_row(bar, &b->app, &b->trainer, &b->vrc);
     lv_obj_set_pos(badges, 24, 15);
 
     lv_obj_t *gear = lv_label_create(bar);
@@ -379,28 +378,11 @@ static lv_obj_t *create_status_bar(lv_obj_t *parent, status_badges_t *b)
     return bar;
 }
 
-static void set_vrc_badge(lv_obj_t *badge)
-{
-    static const char *const text[] = {"", "VRC Off", "VRC Touch", "VRC Karoo"};
-    if (vrc_mode == VRC_MODE_HIDDEN) {
-        lv_obj_add_flag(badge, LV_OBJ_FLAG_HIDDEN);
-        return;
-    }
-    const uint32_t bg = vrc_mode == VRC_MODE_TOUCH ? COLOR_BADGE_VRC_TOUCH
-                      : vrc_mode == VRC_MODE_KAROO ? COLOR_BADGE_VRC_KAROO : COLOR_BADGE_VRC_OFF;
-    const lv_color_t fg = vrc_mode == VRC_MODE_TOUCH ? lv_color_black()
-                        : vrc_mode == VRC_MODE_KAROO ? lv_color_white() : lv_color_hex(COLOR_BADGE_VRC_OFF_TEXT);
-    lv_label_set_text_static(badge, text[vrc_mode]);
-    lv_obj_set_style_bg_color(badge, lv_color_hex(bg), 0);
-    lv_obj_set_style_text_color(badge, fg, 0);
-    lv_obj_clear_flag(badge, LV_OBJ_FLAG_HIDDEN);
-}
-
 static void set_badges(const status_badges_t *b)
 {
     set_badge(b->app, app_badge);
     set_badge(b->trainer, trainer_badge);
-    set_vrc_badge(b->vrc);
+    set_vrc_badge(b->vrc, vrc_mode);
 }
 
 static void update_badges(void)
@@ -411,11 +393,14 @@ static void update_badges(void)
     set_badges(&vrc_badges);
 }
 
-/* --- HR Widget (height follows the hidden rows: 140, 204 or 268) --- */
+/* --- HR Widget (height follows the hidden rows: 132, 196 or 260) --- */
 static void create_hr_widget(lv_obj_t *parent)
 {
     card_hr = lv_obj_create(parent);
     apply_transparent_container_style(card_hr);
+    lv_obj_set_style_bg_color(card_hr, lv_color_hex(COLOR_ACCENT), 0);
+    lv_obj_set_style_bg_opa(card_hr, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(card_hr, RADIUS_CARD, 0);
     lv_obj_set_width(card_hr, LV_PCT(100));
     lv_obj_set_flex_grow(card_hr, 1);
     lv_obj_set_style_pad_top(card_hr, 6, 0);
@@ -821,14 +806,18 @@ static void create_vrc_page(lv_obj_t *parent, lv_coord_t w, lv_coord_t h)
     /* Black bar; a tap opens the QR modal */
     make_control(create_status_bar(vrc_page, &vrc_badges), CTRL_SETTINGS);
 
-    /* Screen y as in Figma: baselines 66 (Bold 14, top + 11) and 93 (Bold 24, top + 18), bar 117 */
+    /* Screen y as in Figma: baselines 66 (Bold 14, top + 11) and 93 (Bold 24, top + 18) */
+    const lv_coord_t line2_y = 75 - SCREEN_INSET;
     lbl_vrc_line1 = create_vrc_line(vrc_page, &lv_font_inter_bold_14, 55 - SCREEN_INSET);
-    lbl_vrc_line2 = create_vrc_line(vrc_page, &lv_font_inter_bold_24, 75 - SCREEN_INSET);
+    lbl_vrc_line2 = create_vrc_line(vrc_page, &lv_font_inter_bold_24, line2_y);
 
+    /* Steer bar centred between line 2 (ends at screen y 98) and the turn row (180): y 131 */
+    const lv_coord_t line2_bottom = line2_y + lv_font_get_line_height(&lv_font_inter_bold_24);
+    const lv_coord_t turn_y = h - 2 * SCREEN_INSET - VRC_SHIFT_H - SCREEN_GAP - VRC_TURN_H;
     lv_obj_t *bar = lv_obj_create(vrc_page);
     apply_transparent_container_style(bar);
     lv_obj_set_size(bar, VRC_STEER_W, VRC_STEER_DOT);
-    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 117 - SCREEN_INSET);
+    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, (line2_bottom + turn_y - VRC_STEER_DOT) / 2);
     lv_obj_set_style_radius(bar, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(bar, lv_color_hex(COLOR_MODAL_CARD), 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
@@ -916,6 +905,7 @@ static void update_powersave_display(void)
     v.cadence_rpm = cadence_row.value;
     v.app = app_badge;
     v.trainer = trainer_badge;
+    v.vrc = vrc_mode;
     for (uint8_t i = 0; i < MAX_FANS; i++) {
         v.fan_state[i] = fans[i].state;
         v.fan_on[i] = fans[i].is_on;
@@ -1112,7 +1102,7 @@ static void create_update_screen(void)
     lv_timer_create(update_dots_cb, 400, lbl_dots);
 }
 
-/* --- Main Screen: (44 + HR, grows) + 56 + 56 + 132, gap 8 --- */
+/* --- Main Screen: 44 + HR (grows) + 56 + 56 + 132, gap 8 --- */
 static void create_main_screen(void)
 {
     lv_disp_t *disp = lv_disp_get_default();
@@ -1135,23 +1125,10 @@ static void create_main_screen(void)
     lv_obj_set_flex_flow(stack, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_style_pad_row(stack, SCREEN_GAP, 0);
 
-    /* Status bar and HR card in one pink block, rounded at the bottom; a tap opens the QR modal */
-    lv_obj_t *top = lv_obj_create(stack);
-    apply_transparent_container_style(top);
-    lv_obj_set_width(top, LV_PCT(100));
-    lv_obj_set_flex_grow(top, 1);
-    lv_obj_set_style_bg_color(top, lv_color_hex(COLOR_ACCENT), 0);
-    lv_obj_set_style_bg_opa(top, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(top, RADIUS_CARD, 0);
-    lv_obj_set_flex_flow(top, LV_FLEX_FLOW_COLUMN);
-    lv_obj_set_style_pad_row(top, 0, 0);
-    make_control(top, CTRL_SETTINGS);
-
-    lv_obj_t *bar = create_status_bar(top, &main_badges);
-    /* Square pink bar over the rounded top corners of the HR block */
-    lv_obj_set_style_bg_color(bar, lv_color_hex(COLOR_ACCENT), 0);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
-    create_hr_widget(top);
+    /* Black status bar as on the control page and the pink HR card; a tap on either opens the QR modal */
+    make_control(create_status_bar(stack, &main_badges), CTRL_SETTINGS);
+    create_hr_widget(stack);
+    make_control(card_hr, CTRL_SETTINGS);
     create_row(stack, &power_row, ICON_BOLT);
     create_row(stack, &cadence_row, ICON_CRANK);
     create_fan_control(stack);

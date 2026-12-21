@@ -61,6 +61,7 @@ typedef struct {
 static lv_obj_t *scr_powersave = NULL;
 static lv_obj_t *ps_badge_app = NULL;
 static lv_obj_t *ps_badge_trainer = NULL;
+static lv_obj_t *ps_badge_vrc = NULL;
 static powersave_slot_t ps_hr;
 static powersave_slot_t ps_power;
 static powersave_slot_t ps_cadence;
@@ -295,7 +296,7 @@ static void create_powersave_screen(void)
     /* Children are not clickable: every touch reaches the screen */
     lv_obj_add_event_cb(scr_powersave, overlay_touch_event_cb, LV_EVENT_PRESSED, NULL);
 
-    lv_obj_t *badges = create_badge_row(scr_powersave, &ps_badge_app, &ps_badge_trainer);
+    lv_obj_t *badges = create_badge_row(scr_powersave, &ps_badge_app, &ps_badge_trainer, &ps_badge_vrc);
     lv_obj_align(badges, LV_ALIGN_TOP_MID, 0, 15);
 
     lv_obj_t *column = lv_obj_create(scr_powersave);
@@ -564,9 +565,10 @@ void update_powersave_view(const powersave_view_t *v)
     const powersave_view_t *c = powersave_cache_valid ? &powersave_cache : NULL;
     char buf[16];
 
-    if (!c || c->app != v->app || c->trainer != v->trainer) {
+    if (!c || c->app != v->app || c->trainer != v->trainer || c->vrc != v->vrc) {
         set_badge(ps_badge_app, v->app);
         set_badge(ps_badge_trainer, v->trainer);
+        set_vrc_badge(ps_badge_vrc, v->vrc);
     }
     if (!c || c->hr_state != v->hr_state || c->hr_value != v->hr_value) {
         const bool live = v->hr_state == HR_STATE_ACTIVE && v->hr_value > 0;
