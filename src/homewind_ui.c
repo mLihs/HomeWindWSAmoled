@@ -44,6 +44,7 @@ LV_FONT_DECLARE(lv_font_icon_70);
 #define VRC_STEER_W             198
 #define VRC_STEER_DOT           16
 #define VRC_STEER_TRAVEL        ((VRC_STEER_W - VRC_STEER_DOT) / 2)  // dot centre to bar end: 91
+#define VRC_STEER_TOUCH_PAD     24      // touch area 246 × 64, 9 px clear of the turn row
 #define VRC_TURN_H              134
 #define VRC_SHIFT_H             FAN_CONTROL_H   // the bottom row stays in place when swiping
 #define VRC_GEAR_W              68      // the shift tiles take the rest (100, Figma 102)
@@ -156,6 +157,7 @@ static lv_obj_t *main_stack;
 static lv_obj_t *vrc_page;
 static lv_obj_t *lbl_vrc_line1;
 static lv_obj_t *lbl_vrc_line2;
+static lv_obj_t *vrc_bar;
 static lv_obj_t *vrc_dot;
 static lv_obj_t *vrc_tiles[4];   /* by vrc_command_t */
 static lv_obj_t *vrc_icons[4];
@@ -167,6 +169,7 @@ static bool vrc_page_shown = false;
 static uint8_t vrc_dirty = VRC_DIRTY_ALL;
 static vrc_command_callback_t vrc_command_callback = NULL;
 static vrc_page_callback_t vrc_page_callback = NULL;
+static vrc_steer_callback_t vrc_steer_callback = NULL;
 
 /* --- Touch Controls --- */
 typedef enum {
@@ -179,7 +182,8 @@ typedef enum {
     CTRL_VRC_SHIFT_UP,     /* control page tiles, in vrc_command_t order */
     CTRL_VRC_SHIFT_DOWN,
     CTRL_VRC_TURN_LEFT,
-    CTRL_VRC_TURN_RIGHT
+    CTRL_VRC_TURN_RIGHT,
+    CTRL_VRC_STEER         /* control page steer bar */
 } control_t;
 
 static bool press_ignored = false;     /* this press only woke the display */
@@ -284,10 +288,10 @@ static void handle_gesture(lv_dir_t dir)
 }
 
 /* --- Touch: a press that wakes the display triggers nothing, also not on release.
- *     A press that turns into a swipe triggers nothing more either; on a control page tile a
- *     move beyond TAP_SLOP is enough. After a wake or a swipe the rest of the touch is
+ *     A press that turns into a swipe triggers nothing more either; on a control page tile and the
+ *     steer bar a move beyond TAP_SLOP is enough. After a wake or a swipe the rest of the touch is
  *     ignored until release. Plus, minus and the tiles act on click (one step per tap),
- *     the mode field on a long press. --- */
+ *     the mode field on a long press, the steer bar on either. --- */
 static void control_event_cb(lv_event_t *e)
 {
     const lv_event_code_t code = lv_event_get_code(e);
@@ -315,7 +319,6 @@ static void control_event_cb(lv_event_t *e)
         if (LV_ABS(p.x - press_point.x) > TAP_SLOP || LV_ABS(p.y - press_point.y) > TAP_SLOP) {
             press_moved = true;
         }
-        return;
     }
     if (press_moved) return;
 
@@ -348,6 +351,15 @@ static void control_event_cb(lv_event_t *e)
             if (code == LV_EVENT_CLICKED && vrc_page_shown && vrc_mode == VRC_MODE_TOUCH &&
                 vrc_command_callback)
                 vrc_command_callback((vrc_command_t)(ctrl - CTRL_VRC_SHIFT_UP));
+            break;
+        case CTRL_VRC_STEER:
+            if (!vrc_page_shown || vrc_mode != VRC_MODE_TOUCH || !vrc_steer_callback || long_press_fired) break;
+            if (code == LV_EVENT_PRESSING && lv_tick_elaps(press_start_ms) >= LONG_PRESS_MS) {
+                long_press_fired = true;
+                vrc_steer_callback(true);
+            } else if (code == LV_EVENT_CLICKED) {
+                vrc_steer_callback(false);
+            }
             break;
         default:
             break;
@@ -814,13 +826,15 @@ static void create_vrc_page(lv_obj_t *parent, lv_coord_t w, lv_coord_t h)
     /* Steer bar centred between line 2 (ends at screen y 98) and the turn row (180): y 131 */
     const lv_coord_t line2_bottom = line2_y + lv_font_get_line_height(&lv_font_inter_bold_24);
     const lv_coord_t turn_y = h - 2 * SCREEN_INSET - VRC_SHIFT_H - SCREEN_GAP - VRC_TURN_H;
-    lv_obj_t *bar = lv_obj_create(vrc_page);
+    lv_obj_t *bar = vrc_bar = lv_obj_create(vrc_page);
     apply_transparent_container_style(bar);
     lv_obj_set_size(bar, VRC_STEER_W, VRC_STEER_DOT);
     lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, (line2_bottom + turn_y - VRC_STEER_DOT) / 2);
     lv_obj_set_style_radius(bar, LV_RADIUS_CIRCLE, 0);
     lv_obj_set_style_bg_color(bar, lv_color_hex(COLOR_MODAL_CARD), 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+    make_control(bar, CTRL_VRC_STEER);
+    lv_obj_set_ext_click_area(bar, VRC_STEER_TOUCH_PAD);
 
     vrc_dot = lv_obj_create(bar);
     apply_transparent_container_style(vrc_dot);
@@ -878,6 +892,7 @@ static void update_vrc(void)
             set_clickable(vrc_tiles[i], touch);
             lv_obj_set_style_text_color(vrc_icons[i], lv_color_hex(touch ? COLOR_WHITE : COLOR_CONTROL_INACTIVE), 0);
         }
+        set_clickable(vrc_bar, touch);
     }
     if (dirty & VRC_DIRTY_STATUS) {
         const bool app = vrc_state == VRC_STATE_APP && vrc_app[0];
@@ -1458,6 +1473,11 @@ void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callbac
 {
     vrc_command_callback = command;
     vrc_page_callback = page;
+}
+
+void homewind_set_vrc_steer_callback(vrc_steer_callback_t callback)
+{
+    vrc_steer_callback = callback;
 }
 
 void homewind_set_qr_code_url(const char* url)

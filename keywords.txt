@@ -19,6 +19,7 @@ vrc_state_t	KEYWORD1
 vrc_command_t	KEYWORD1
 vrc_command_callback_t	KEYWORD1
 vrc_page_callback_t	KEYWORD1
+vrc_steer_callback_t	KEYWORD1
 steer_state_t	KEYWORD1
 ui_power_state_t	KEYWORD1
 breathing_ease_type_t	KEYWORD1
@@ -51,6 +52,7 @@ homewind_set_vrc_mode	KEYWORD2
 homewind_set_vrc_status	KEYWORD2
 homewind_set_vrc_steer	KEYWORD2
 homewind_set_vrc_callbacks	KEYWORD2
+homewind_set_vrc_steer_callback	KEYWORD2
 homewind_steer_enable	KEYWORD2
 homewind_steer_read	KEYWORD2
 homewind_steer_set_straight	KEYWORD2

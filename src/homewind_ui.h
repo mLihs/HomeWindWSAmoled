@@ -83,6 +83,9 @@ typedef void (*fan_mode_callback_t)(void);
 typedef void (*vrc_command_callback_t)(vrc_command_t command);
 /** Control page shown or left: swipe, or in the caller's task homewind_set_vrc_mode() without a page. */
 typedef void (*vrc_page_callback_t)(bool shown);
+/** Steer bar of the control page (VRC_MODE_TOUCH and the page shown only): a tap (on release) or
+ *  a long press (700 ms, while held). */
+typedef void (*vrc_steer_callback_t)(bool long_press);
 
 /* --- Public Functions --- */
 void homewind_create_screens(void);
@@ -227,6 +230,14 @@ void homewind_set_vrc_steer(int16_t steer);
  *       does a press held on the page while the mode changes.
  */
 void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
+
+/**
+ * @brief Register the steer bar callback (NULL to disable). The bar keeps its look; its touch
+ *        area reaches 24 px beyond it on every side.
+ * @note A press that wakes the display, turns into a swipe or moves more than a few pixels calls
+ *       nothing; a long press is not also a tap.
+ */
+void homewind_set_vrc_steer_callback(vrc_steer_callback_t callback);
 
 /* ============================================================================
  * Settings & Utility

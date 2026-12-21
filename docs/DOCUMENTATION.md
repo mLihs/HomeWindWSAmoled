@@ -116,7 +116,7 @@ scr_main (Main Screen)
 ├── vrc_page (control page, hidden; while shown the stack is hidden, its rows keep their state)
 │   ├── status bar (black, same badges and gear; a tap opens the modal)
 │   ├── "Shifting and steering:" (Inter Bold 14) and the state or app name (Inter Bold 24)
-│   ├── steer bar (198×16, green 16 px dot; centred between the status lines and the turn row)
+│   ├── steer bar (198×16, green 16 px dot; centred between the status lines and the turn row; touch area 246×64: tap, long press)
 │   ├── turn row (134 px: arrow left | arrow right)
 │   └── shift row (132 px like the fan control: minus | "Gear" 68 px | plus)
 └── settings_overlay (full-screen modal)
@@ -268,6 +268,7 @@ void homewind_set_vrc_mode(vrc_mode_t mode);
 void homewind_set_vrc_status(vrc_state_t state, const char* app);
 void homewind_set_vrc_steer(int16_t steer);
 void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
+void homewind_set_vrc_steer_callback(vrc_steer_callback_t callback);
 ```
 
 - `homewind_set_vrc_mode()`: the VRC badge after "Trainer" (main screen, control page and screensaver) and the control page.
@@ -282,8 +283,9 @@ void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callbac
   - `command(vrc_command_t)`: a tap on a tile (`VRC_SHIFT_UP`, `VRC_SHIFT_DOWN`, `VRC_TURN_LEFT`, `VRC_TURN_RIGHT`), on release, only with `VRC_MODE_TOUCH` and the page shown. It runs in the LVGL task with the LVGL lock held: only queue the command there.
   - `page(bool shown)`: the page was shown or left. From a swipe in the LVGL task; from `homewind_set_vrc_mode()` in the caller's task.
   - A press that wakes the display, turns into a swipe or moves more than 10 px on a tile sends nothing. After a wake or a swipe the rest of the touch is ignored until release, so it also cancels the tap of the other controls. A press held on the page while `homewind_set_vrc_mode()` changes the mode sends nothing.
-- Swipes: left on the main screen shows the page (`VRC_MODE_TOUCH` or `VRC_MODE_KAROO`, and `VRC_STATE_APP`), right goes back; not while the settings modal is open. If the app is lost while the page is shown, the page stays with the new status until a right swipe. Taps on the "Gear" field and the steer bar do nothing; a press that starts there or between the controls stays on the screen background and presses no control it moves onto.
-- Call all four under the LVGL lock.
+- `homewind_set_vrc_steer_callback()`: `steer(bool long_press)` for the steer bar, only with `VRC_MODE_TOUCH` and the page shown: `false` for a tap (on release), `true` for a long press (700 ms, while held, as the fan mode field); a long press is not also a tap. The bar keeps its look (198 × 16); its touch area reaches 24 px beyond it on every side (246 × 64, 9 px clear of the turn row). With `VRC_MODE_KAROO` the bar is not clickable. Same press rules as the tiles (wake, swipe, 10 px). Runs in the LVGL task with the LVGL lock held. Homewind: a tap sets the gyro steering straight (`homewind_steer_set_straight()`), a long press switches gyro steering on or off.
+- Swipes: left on the main screen shows the page (`VRC_MODE_TOUCH` or `VRC_MODE_KAROO`, and `VRC_STATE_APP`), right goes back; not while the settings modal is open. If the app is lost while the page is shown, the page stays with the new status until a right swipe. Taps on the "Gear" field do nothing; a press that starts there or between the controls stays on the screen background and presses no control it moves onto.
+- Call all five under the LVGL lock.
 
 ### Settings Modal Functions
 
@@ -886,6 +888,8 @@ void homewind_set_vrc_steer(int16_t steer);  // -1000 left .. 1000 right
 void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
 typedef void (*vrc_command_callback_t)(vrc_command_t command);  // tap on a tile
 typedef void (*vrc_page_callback_t)(bool shown);
+void homewind_set_vrc_steer_callback(vrc_steer_callback_t callback);
+typedef void (*vrc_steer_callback_t)(bool long_press);  // steer bar: tap or 700 ms long press
 
 // Settings
 void homewind_set_qr_code_url(const char* url);
