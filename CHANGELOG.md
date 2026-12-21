@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ### Added
 - Virtual Ride Control:
-  - "VRC Off" / "VRC Touch" / "VRC Karoo" badge after "Trainer" on the main screen, the control page and the screensaver (`homewind_set_vrc_mode()`, hidden by default).
+  - "VRC Off" / "VRC Touch" / "VRC Karoo" badge after "Trainer" on the main screen, the control page and the screensaver (`homewind_set_vrc_mode()`, hidden by default). "VRC Off" is dark (#1E2733) with grey text; "VRC Touch" and "VRC Karoo" are dark with white text, and with a connected app (`VRC_STATE_APP`, `homewind_set_vrc_status()`) blue (#05B3F3) with black text and purple (#AF06BB) with white text.
   - Control page as a state of the main screen: a left swipe shows it while an app is connected (`VRC_STATE_APP`), a right swipe goes back; a lost app leaves the page shown. Black status bar, "Shifting and steering:" with the state or the app (`homewind_set_vrc_status()`), steer bar (`homewind_set_vrc_steer()`) centred between the status lines and the turn row, turn left | turn right (134 px), shift down | "Gear" | shift up (132 px like the fan control, so the bottom row stays in place when swiping).
   - `homewind_set_vrc_callbacks()`: a tap on a tile (on release, `VRC_MODE_TOUCH` only, page shown) and page shown or left. With `VRC_MODE_KAROO` the tiles are grey and send nothing. A press held on the page while the mode changes sends nothing.
   - App name bytes outside printable ASCII and `$ ( ) [ ] { } |` and the backtick (no glyph in Inter Bold 24) show as "?".

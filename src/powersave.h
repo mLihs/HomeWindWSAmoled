@@ -41,6 +41,7 @@ typedef struct {
     badge_state_t app;
     badge_state_t trainer;
     vrc_mode_t vrc;
+    bool vrc_app;
     fan_state_t fan_state[POWERSAVE_FANS];
     bool fan_on[POWERSAVE_FANS];
     bool fan_target_on;

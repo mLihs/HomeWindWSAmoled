@@ -77,17 +77,19 @@ static inline void set_badge(lv_obj_t *badge, badge_state_t state)
     lv_obj_clear_flag(badge, LV_OBJ_FLAG_HIDDEN);
 }
 
-static inline void set_vrc_badge(lv_obj_t *badge, vrc_mode_t mode)
+/* app: VRC_STATE_APP. Without it "VRC Touch" and "VRC Karoo" are dark with white text. */
+static inline void set_vrc_badge(lv_obj_t *badge, vrc_mode_t mode, bool app)
 {
     static const char *const text[] = {"", "VRC Off", "VRC Touch", "VRC Karoo"};
     if (mode == VRC_MODE_HIDDEN) {
         lv_obj_add_flag(badge, LV_OBJ_FLAG_HIDDEN);
         return;
     }
-    const uint32_t bg = mode == VRC_MODE_TOUCH ? COLOR_BADGE_VRC_TOUCH
-                      : mode == VRC_MODE_KAROO ? COLOR_BADGE_VRC_KAROO : COLOR_BADGE_VRC_OFF;
-    const lv_color_t fg = mode == VRC_MODE_TOUCH ? lv_color_black()
-                        : mode == VRC_MODE_KAROO ? lv_color_white() : lv_color_hex(COLOR_BADGE_VRC_OFF_TEXT);
+    const bool live = app && mode != VRC_MODE_OFF;
+    const uint32_t bg = live && mode == VRC_MODE_TOUCH ? COLOR_BADGE_VRC_TOUCH
+                      : live ? COLOR_BADGE_VRC_KAROO : COLOR_BADGE_VRC_OFF;
+    const lv_color_t fg = mode == VRC_MODE_OFF ? lv_color_hex(COLOR_BADGE_VRC_OFF_TEXT)
+                        : live && mode == VRC_MODE_TOUCH ? lv_color_black() : lv_color_white();
     lv_label_set_text_static(badge, text[mode]);
     lv_obj_set_style_bg_color(badge, lv_color_hex(bg), 0);
     lv_obj_set_style_text_color(badge, fg, 0);

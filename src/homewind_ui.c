@@ -382,7 +382,7 @@ static void set_badges(const status_badges_t *b)
 {
     set_badge(b->app, app_badge);
     set_badge(b->trainer, trainer_badge);
-    set_vrc_badge(b->vrc, vrc_mode);
+    set_vrc_badge(b->vrc, vrc_mode, vrc_state == VRC_STATE_APP);
 }
 
 static void update_badges(void)
@@ -906,6 +906,7 @@ static void update_powersave_display(void)
     v.app = app_badge;
     v.trainer = trainer_badge;
     v.vrc = vrc_mode;
+    v.vrc_app = vrc_state == VRC_STATE_APP;
     for (uint8_t i = 0; i < MAX_FANS; i++) {
         v.fan_state[i] = fans[i].state;
         v.fan_on[i] = fans[i].is_on;
@@ -1433,9 +1434,12 @@ void homewind_set_vrc_status(vrc_state_t state, const char* app)
         if ((uint8_t)*c < 32 || (uint8_t)*c > 126 || strchr("$()[]`{}|", *c)) *c = '?';
     }
     if (state == vrc_state && strcmp(name, vrc_app) == 0) return;
+    /* Into or out of VRC_STATE_APP the VRC badge changes its look */
+    if ((state == VRC_STATE_APP) != (vrc_state == VRC_STATE_APP)) badges_dirty = true;
     vrc_state = state;
     memcpy(vrc_app, name, sizeof(vrc_app));
     vrc_dirty |= VRC_DIRTY_STATUS;
+    update_badges();
     update_vrc();
 }
 

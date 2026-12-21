@@ -20,10 +20,10 @@
 #define COLOR_GREEN             0x06BB60   /* fan on, badge connected */
 #define COLOR_WARNING           0xFC9300   /* fan error, badge lost */
 #define COLOR_BADGE_GREY        0x3D4F67
-#define COLOR_BADGE_VRC_OFF     0x1E2733   /* "VRC Off", text COLOR_BADGE_VRC_OFF_TEXT */
-#define COLOR_BADGE_VRC_OFF_TEXT 0x7E7E7E
-#define COLOR_BADGE_VRC_TOUCH   0x05B3F3   /* "VRC Touch", black text */
-#define COLOR_BADGE_VRC_KAROO   0xAF06BB   /* "VRC Karoo", white text */
+#define COLOR_BADGE_VRC_OFF     0x1E2733   /* "VRC Off", and "VRC Touch" / "VRC Karoo" without an app */
+#define COLOR_BADGE_VRC_OFF_TEXT 0x7E7E7E  /* "VRC Off" text */
+#define COLOR_BADGE_VRC_TOUCH   0x05B3F3   /* "VRC Touch" with an app, black text */
+#define COLOR_BADGE_VRC_KAROO   0xAF06BB   /* "VRC Karoo" with an app, white text */
 #define COLOR_DISCONNECTED      0x999999
 
 #endif /* UI_COLORS_H */

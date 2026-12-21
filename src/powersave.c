@@ -565,10 +565,10 @@ void update_powersave_view(const powersave_view_t *v)
     const powersave_view_t *c = powersave_cache_valid ? &powersave_cache : NULL;
     char buf[16];
 
-    if (!c || c->app != v->app || c->trainer != v->trainer || c->vrc != v->vrc) {
+    if (!c || c->app != v->app || c->trainer != v->trainer || c->vrc != v->vrc || c->vrc_app != v->vrc_app) {
         set_badge(ps_badge_app, v->app);
         set_badge(ps_badge_trainer, v->trainer);
-        set_vrc_badge(ps_badge_vrc, v->vrc);
+        set_vrc_badge(ps_badge_vrc, v->vrc, v->vrc_app);
     }
     if (!c || c->hr_state != v->hr_state || c->hr_value != v->hr_value) {
         const bool live = v->hr_state == HR_STATE_ACTIVE && v->hr_value > 0;

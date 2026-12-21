@@ -51,7 +51,7 @@ author: HomeWind Project
 HomeWindWSAmoled is an Arduino library for ESP32-based fitness/cycling devices featuring AMOLED display support, LVGL graphics, and intelligent power management.
 
 ### Key Features
-- **Status Bar**: black; "APP" and "Trainer" badges (grey with white text, orange, green), the "VRC Off" / "VRC Touch" / "VRC Karoo" badge and the settings gear
+- **Status Bar**: black; "APP" and "Trainer" badges (grey with white text, orange, green), the "VRC Off" / "VRC Touch" / "VRC Karoo" badge ("VRC Touch" and "VRC Karoo" dark with white text until an app is connected) and the settings gear
 - **Virtual Ride Control Page**: a left swipe on the main screen shows it while an app is connected, a right swipe goes back. Status lines, steer bar, turn left | turn right, shift down | "Gear" | shift up
 - **HR Card**: pink, rounded; Heart rate value and sensor name, or sensor name and "Disconnected", or "Add Sensors"; grows when rows are hidden
 - **Power and Cadence Rows**: Source name and "210 W" / "85 RPM", or "Disconnected"; hidden without a source
@@ -273,10 +273,10 @@ void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callbac
 - `homewind_set_vrc_mode()`: the VRC badge after "Trainer" (main screen, control page and screensaver) and the control page.
   - `VRC_MODE_HIDDEN` (default): no badge, no page.
   - `VRC_MODE_OFF`: "VRC Off" (#1E2733, grey text), no page.
-  - `VRC_MODE_TOUCH`: "VRC Touch" (#05B3F3, black text), page with active tiles.
-  - `VRC_MODE_KAROO`: "VRC Karoo" (#AF06BB, white text), page with grey tiles that send nothing.
+  - `VRC_MODE_TOUCH`: "VRC Touch" (#1E2733 with white text, or #05B3F3 with black text while an app is connected), page with active tiles.
+  - `VRC_MODE_KAROO`: "VRC Karoo" (#1E2733 with white text, or #AF06BB with white text while an app is connected), page with grey tiles that send nothing.
   - A mode without a page leaves a shown page.
-- `homewind_set_vrc_status()`: "Shifting and steering:" and below it "Off", "No Wi-Fi", "Waiting for app", "Active" or "App lost". With `VRC_STATE_APP` and an app name: "Shifting and steering Active:" and the name (up to 32 characters; bytes outside printable ASCII and `$ ( ) [ ] { } |` and the backtick (no glyph in Inter Bold 24) show as "?"; a name wider than the screen is cut off at the right).
+- `homewind_set_vrc_status()`: "Shifting and steering:" and below it "Off", "No Wi-Fi", "Waiting for app", "Active" or "App lost". With `VRC_STATE_APP` and an app name: "Shifting and steering Active:" and the name (up to 32 characters; bytes outside printable ASCII and `$ ( ) [ ] { } |` and the backtick (no glyph in Inter Bold 24) show as "?"; a name wider than the screen is cut off at the right). `VRC_STATE_APP` also gives the "VRC Touch" / "VRC Karoo" badge its colour (see `homewind_set_vrc_mode()`).
 - `homewind_set_vrc_steer()`: -1000 (full left) .. 1000 (full right) moves the dot over the whole bar. Only a change of at least one pixel redraws.
 - `homewind_set_vrc_callbacks()`:
   - `command(vrc_command_t)`: a tap on a tile (`VRC_SHIFT_UP`, `VRC_SHIFT_DOWN`, `VRC_TURN_LEFT`, `VRC_TURN_RIGHT`), on release, only with `VRC_MODE_TOUCH` and the page shown. It runs in the LVGL task with the LVGL lock held: only queue the command there.
@@ -496,10 +496,10 @@ set_state_active();               // Force active state
 #define COLOR_GREEN             0x06BB60   /* fan on, badge connected */
 #define COLOR_WARNING           0xFC9300   /* fan error, badge lost */
 #define COLOR_BADGE_GREY        0x3D4F67
-#define COLOR_BADGE_VRC_OFF     0x1E2733   /* "VRC Off", text COLOR_BADGE_VRC_OFF_TEXT */
-#define COLOR_BADGE_VRC_OFF_TEXT 0x7E7E7E
-#define COLOR_BADGE_VRC_TOUCH   0x05B3F3   /* "VRC Touch", black text */
-#define COLOR_BADGE_VRC_KAROO   0xAF06BB   /* "VRC Karoo", white text */
+#define COLOR_BADGE_VRC_OFF     0x1E2733   /* "VRC Off", and "VRC Touch" / "VRC Karoo" without an app */
+#define COLOR_BADGE_VRC_OFF_TEXT 0x7E7E7E  /* "VRC Off" text */
+#define COLOR_BADGE_VRC_TOUCH   0x05B3F3   /* "VRC Touch" with an app, black text */
+#define COLOR_BADGE_VRC_KAROO   0xAF06BB   /* "VRC Karoo" with an app, white text */
 #define COLOR_DISCONNECTED      0x999999
 ```
 

@@ -199,13 +199,16 @@ void homewind_set_fan_toggle_callback(fan_toggle_callback_t callback);
  * @brief Badge (main screen, control page, screensaver) and page: with VRC_MODE_TOUCH or
  *        VRC_MODE_KAROO and VRC_STATE_APP a left swipe on the main screen opens the control
  *        page, a right swipe goes back. Any other mode leaves the page.
+ *        The badge: "VRC Off" dark with grey text; "VRC Touch" / "VRC Karoo" dark with white
+ *        text, or blue with black text / purple with white text while VRC_STATE_APP.
  * @note Call under the LVGL lock. Default: VRC_MODE_HIDDEN.
  */
 void homewind_set_vrc_mode(vrc_mode_t mode);
 
 /**
  * @brief Status lines of the control page. Only VRC_STATE_APP lets a swipe open the page;
- *        a shown page stays when the state changes.
+ *        a shown page stays when the state changes. VRC_STATE_APP also changes the look of
+ *        the "VRC Touch" / "VRC Karoo" badge.
  * @param app App name shown with VRC_STATE_APP (NULL or "" shows "Active"); up to 32 characters,
  *        bytes outside printable ASCII and $ ( ) [ ] ` { } | (no glyph in the font) show as '?'
  */
