@@ -205,7 +205,7 @@ void homewind_set_vrc_mode(vrc_mode_t mode);
 /**
  * @brief Status lines of the control page
  * @param app App name shown with VRC_STATE_APP (NULL or "" shows "Active"); up to 32 characters,
- *        characters without a glyph in the font show as '?'
+ *        bytes outside printable ASCII and $ ( ) [ ] ` { } | (no glyph in the font) show as '?'
  */
 void homewind_set_vrc_status(vrc_state_t state, const char* app);
 

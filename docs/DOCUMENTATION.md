@@ -277,7 +277,7 @@ void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callbac
   - `VRC_MODE_TOUCH`: "VRC Touch" (#05B3F3, black text), page with active tiles.
   - `VRC_MODE_KAROO`: "VRC Karoo" (#AF06BB, white text), page with grey tiles that send nothing.
   - A mode without a page leaves a shown page.
-- `homewind_set_vrc_status()`: "Shifting and steering:" and below it "Off", "No Wi-Fi", "Waiting for app", "Active" or "App lost". With `VRC_STATE_APP` and an app name: "Shifting and steering Active:" and the name (up to 32 characters; characters without a glyph in Inter Bold 24 show as "?"; a name wider than the screen is cut off at the right).
+- `homewind_set_vrc_status()`: "Shifting and steering:" and below it "Off", "No Wi-Fi", "Waiting for app", "Active" or "App lost". With `VRC_STATE_APP` and an app name: "Shifting and steering Active:" and the name (up to 32 characters; bytes outside printable ASCII and `$ ( ) [ ] { } |` and the backtick (no glyph in Inter Bold 24) show as "?"; a name wider than the screen is cut off at the right).
 - `homewind_set_vrc_steer()`: -1000 (full left) .. 1000 (full right) moves the dot over the whole bar. Only a change of at least one pixel redraws.
 - `homewind_set_vrc_callbacks()`:
   - `command(vrc_command_t)`: a tap on a tile (`VRC_SHIFT_UP`, `VRC_SHIFT_DOWN`, `VRC_TURN_LEFT`, `VRC_TURN_RIGHT`), on release, only with `VRC_MODE_TOUCH` and the page shown. It runs in the LVGL task with the LVGL lock held: only queue the command there.

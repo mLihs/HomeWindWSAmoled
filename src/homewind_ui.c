@@ -283,7 +283,7 @@ static void handle_gesture(lv_dir_t dir)
 }
 
 /* --- Touch: a press that wakes the display triggers nothing, also not on release.
- *     A press that turns into a swipe triggers nothing either; on a control page tile a
+ *     A press that turns into a swipe triggers nothing more either; on a control page tile a
  *     move beyond TAP_SLOP is enough. After a wake or a swipe the rest of the touch is
  *     ignored until release. Plus, minus and the tiles act on click (one step per tap),
  *     the mode field on a long press. --- */
@@ -1432,7 +1432,9 @@ void homewind_set_vrc_mode(vrc_mode_t mode)
     if (mode == vrc_mode || mode > VRC_MODE_KAROO) return;
     /* A press held on the page ends without a click */
     if (vrc_page_shown) {
-        for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i)) lv_indev_wait_release(i);
+        for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i)) {
+            if (i->proc.state == LV_INDEV_STATE_PRESSED) lv_indev_wait_release(i);
+        }
     }
     vrc_mode = mode;
     if (mode < VRC_MODE_TOUCH) show_vrc_page(false);
@@ -1449,9 +1451,9 @@ void homewind_set_vrc_status(vrc_state_t state, const char* app)
     char name[sizeof(vrc_app)];
     strncpy(name, app, sizeof(name) - 1);
     name[sizeof(name) - 1] = '\0';
-    lv_font_glyph_dsc_t g;
+    /* Glyphs of Inter Bold 24: NAME_RANGE in fonts/generate_fonts.sh */
     for (char *c = name; *c; c++) {
-        if (!lv_font_get_glyph_dsc(&lv_font_inter_bold_24, &g, (uint8_t)*c, 0)) *c = '?';
+        if ((uint8_t)*c < 32 || (uint8_t)*c > 126 || strchr("$()[]`{}|", *c)) *c = '?';
     }
     if (state == vrc_state && strcmp(name, vrc_app) == 0) return;
     vrc_state = state;
