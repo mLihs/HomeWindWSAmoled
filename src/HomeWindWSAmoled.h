@@ -43,6 +43,7 @@
 #include "lcd_bsp.h"
 #include "FT3168.h"
 #include "homewind_ui.h"
+#include "homewind_steer.h"
 #include "powersave.h"
 
 // Library version information

@@ -27,6 +27,7 @@ static lv_disp_drv_t *g_disp_drv = NULL;
 static lcd_board_rev_t g_board_rev = LCD_BOARD_REV_UNKNOWN;
 static uint32_t g_te_pulses = 0;
 static volatile uint32_t g_te_edge_count = 0;
+static volatile bool g_touch_down = false;
 
 #ifdef QMI8658_SLAVE_ADDR_L
 // Global variables for IMU rotation tilt angles (in m/s²)
@@ -302,6 +303,7 @@ static void example_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
   // Actually poll touch controller
   uint16_t tp_x, tp_y;
   uint8_t win = getTouch(&tp_x, &tp_y);
+  g_touch_down = win != 0;
   if (win)
   {
     last_x = tp_x;
@@ -380,6 +382,9 @@ void lcd_set_rotation(lv_disp_rot_t rotation) {
 #define IMU_ROTATION_CHECK_INTERVAL_MS  200   // Check every 200ms (5Hz) - sufficient for rotation
 #define IMU_ROTATION_HYSTERESIS         0.3f  // Hysteresis band to prevent flicker at threshold
 #define IMU_ROTATION_STABLE_COUNT       2     // Require N consecutive readings before rotation
+#define IMU_STEER_PERIOD_MS             20    // 50 Hz while gyro steering is on
+
+extern bool steer_imu_poll(bool touch);
 
 static void example_imu_rotation_task(void *arg)
 {
@@ -392,8 +397,16 @@ static void example_imu_rotation_task(void *arg)
     // Wait for display and screens to be fully initialized
     vTaskDelay(pdMS_TO_TICKS(2000));
     
+    TickType_t steer_wake = xTaskGetTickCount();
     for(;;)
     {
+        // Gyro steering reads the IMU itself; the rotation stays where it is meanwhile.
+        if (steer_imu_poll(g_touch_down)) {
+            stable_count = 0;
+            xTaskDelayUntil(&steer_wake, pdMS_TO_TICKS(IMU_STEER_PERIOD_MS));
+            continue;
+        }
+
         // Only proceed if display is ready and screen exists
         if (g_display && g_display->driver && lv_scr_act() != NULL) {
             qmi8658_read_xyz(acc, gyro);
@@ -433,6 +446,7 @@ static void example_imu_rotation_task(void *arg)
         }
         
         vTaskDelay(pdMS_TO_TICKS(IMU_ROTATION_CHECK_INTERVAL_MS));
+        steer_wake = xTaskGetTickCount();
     }
 }
 

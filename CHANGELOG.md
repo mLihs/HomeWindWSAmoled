@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
   - `homewind_set_vrc_callbacks()`: a tap on a tile (on release, `VRC_MODE_TOUCH` only, page shown) and page shown or left. With `VRC_MODE_KAROO` the tiles are grey and send nothing. A press held on the page while the mode changes sends nothing.
   - App name bytes outside printable ASCII and `$ ( ) [ ] { } |` and the backtick (no glyph in Inter Bold 24) show as "?".
 - `powersave_hold()`: the main screen neither dims nor goes to the screensaver while held.
+- Gyro steering (prototype, `homewind_steer.h`): `homewind_steer_enable()`, `homewind_steer_read()` (angle in 0.1 degrees, right positive; state warm-up, ok, held by a finger on the screen), `homewind_steer_set_straight()`, `homewind_steer_raw_rate()`. While on, the IMU rotation task reads the QMI8658 at 50 Hz over I2C with the gyro low-pass in mode 0 (about 6.7 Hz) and auto-rotation stays where it is; off restores the setup of `homewind_init()`. Yaw rate = gyro on the low-passed gravity direction, bias re-estimated while still, then the bar steering logic of the Karoo app (warm-up 1.5 s, dead band 3 degrees, recentre after 3 s, safety recentre after 8 s). Off by default: nothing changes until `homewind_steer_enable(true)`.
 - Icon 56: arrows left ";" (`ICON_ARROW`, Figma 1670:1541) and right "<" (`ICON_ARROW_RIGHT`, the same path turned by 180 degrees in `add_icons.py`) in `FanFont.ttf`; `add_icons.py` takes icons drawn in a frame other than 32 px.
 
 ### Changed
