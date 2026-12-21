@@ -14,6 +14,7 @@
 static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool s_want;
 static volatile bool s_straight;
+static volatile bool s_rot180;
 
 /* IMU task only */
 static bool s_on;
@@ -24,10 +25,25 @@ static int16_t s_pub_angle;
 static int16_t s_pub_rate;
 static uint8_t s_pub_state;
 static bool s_pub_on;
+static float s_start_deg = STEER_START_DEG;
+static float s_release_deg = STEER_RELEASE_DEG;
 
 void homewind_steer_enable(bool on)
 {
     s_want = on;
+}
+
+void homewind_steer_set_rotation(bool rotated_180)
+{
+    s_rot180 = rotated_180;
+}
+
+void homewind_steer_set_thresholds(int16_t start_01deg, int16_t release_01deg)
+{
+    portENTER_CRITICAL(&s_mux);
+    s_start_deg = start_01deg / 10.0f;
+    s_release_deg = release_01deg / 10.0f;
+    portEXIT_CRITICAL(&s_mux);
 }
 
 bool homewind_steer_read(int16_t* angle_01deg, uint8_t* state)
@@ -80,8 +96,9 @@ static void steer_imu_config(bool on)
 }
 
 /* Called by the IMU task, the only reader of the IMU. Returns true while steering owns it:
- * then the caller calls again after 20 ms and leaves the rotation alone. */
-bool steer_imu_poll(bool touch)
+ * then the caller calls again after 20 ms and shows the display in *rot180 instead of
+ * auto-rotating it. */
+bool steer_imu_poll(bool touch, bool* rot180)
 {
     const bool want = s_want;
     if (want != s_on) {
@@ -92,6 +109,13 @@ bool steer_imu_poll(bool touch)
         publish();
     }
     if (!s_on) return false;
+    *rot180 = s_rot180;
+
+    portENTER_CRITICAL(&s_mux);
+    const float start = s_start_deg;
+    const float release = s_release_deg;
+    portEXIT_CRITICAL(&s_mux);
+    steer_angle_set_thresholds(&s_angle, start, release);
 
     if (s_straight) {
         s_straight = false;

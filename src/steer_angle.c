@@ -25,6 +25,14 @@ void steer_angle_reset(steer_angle_t* s)
     memset(s, 0, sizeof(*s));
     s->out_state = STEER_STATE_WARMUP;
     s->warmup = true;
+    s->start_deg = STEER_START_DEG;
+    s->release_deg = STEER_RELEASE_DEG;
+}
+
+void steer_angle_set_thresholds(steer_angle_t* s, float start_deg, float release_deg)
+{
+    s->start_deg = start_deg;
+    s->release_deg = release_deg;
 }
 
 float steer_yaw_rate(const float gyro_rad_s[3], const float up[3])
@@ -96,11 +104,11 @@ static void logic_update(steer_angle_t* s, uint32_t now)
     }
 
     if (s->dir == 0) {
-        s->dir = a >= STEER_START_DEG ? 1 : (a <= -STEER_START_DEG ? -1 : 0);
+        s->dir = a >= s->start_deg ? 1 : (a <= -s->start_deg ? -1 : 0);
     } else if (s->dir > 0) {
-        s->dir = a <= -STEER_START_DEG ? -1 : (a < STEER_RELEASE_DEG ? 0 : 1);
+        s->dir = a <= -s->start_deg ? -1 : (a < s->release_deg ? 0 : 1);
     } else {
-        s->dir = a >= STEER_START_DEG ? 1 : (a > -STEER_RELEASE_DEG ? 0 : -1);
+        s->dir = a >= s->start_deg ? 1 : (a > -s->release_deg ? 0 : -1);
     }
 }
 

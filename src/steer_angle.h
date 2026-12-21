@@ -8,7 +8,8 @@
  *   sample stays within 1 degree per second of the current bias.
  * - Then the bar steering logic of the Karoo app: warm-up, dead band, recentre, gap, safety
  *   recentre and "set straight". The steer keys of the Karoo app (10 / 7 degrees) are replaced by
- *   the firmware's steer thresholds, start 4 and release 3 degrees.
+ *   the firmware's steer thresholds (steer_angle_set_thresholds(), default start 4 and release 3
+ *   degrees).
  * - While a finger is on the screen the output holds the last angle; the angle itself goes on.
  */
 #include <stdbool.h>
@@ -29,8 +30,8 @@ extern "C" {
 #define STEER_STUCK_MS          8000u
 #define STEER_STILL_DEG         1.0f
 
-/* Steering active from START, until below RELEASE: must match the firmware's
- * HW_RC_STEER_START_DECIDEG and HW_RC_STEER_RELEASE_DECIDEG. */
+/* Steering active from start, until below release: defaults of steer_angle_reset(); the firmware
+ * sets its own with steer_angle_set_thresholds(). */
 #define STEER_START_DEG         4.0f
 #define STEER_RELEASE_DEG       3.0f
 
@@ -47,6 +48,8 @@ typedef struct {
     float centre;
     float angle;            /* relative to straight, degrees */
     float hold_ref;
+    float start_deg;        /* steering active from */
+    float release_deg;      /* until below */
     int64_t last_us;
     uint32_t bias_since_ms;
     uint32_t first_ms;
@@ -66,8 +69,13 @@ typedef struct {
     bool warmup;
 } steer_angle_t;
 
-/** Forget everything; the next sample starts the warm-up. */
+/** Forget everything (thresholds back to STEER_START_DEG / STEER_RELEASE_DEG); the next sample
+ *  starts the warm-up. */
 void steer_angle_reset(steer_angle_t* s);
+
+/** Steering active from start_deg until below release_deg (release_deg < start_deg); from the
+ *  next sample on. */
+void steer_angle_set_thresholds(steer_angle_t* s, float start_deg, float release_deg);
 
 /** Yaw rate in deg/s, right positive: gyro (rad/s) on the direction of up (accelerometer, any unit). */
 float steer_yaw_rate(const float gyro_rad_s[3], const float up[3]);

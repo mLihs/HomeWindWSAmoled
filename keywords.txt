@@ -57,6 +57,8 @@ homewind_steer_enable	KEYWORD2
 homewind_steer_read	KEYWORD2
 homewind_steer_set_straight	KEYWORD2
 homewind_steer_raw_rate	KEYWORD2
+homewind_steer_set_rotation	KEYWORD2
+homewind_steer_set_thresholds	KEYWORD2
 homewind_set_qr_code_url	KEYWORD2
 homewind_hide_settings_overlay	KEYWORD2
 homewind_powersave_wake	KEYWORD2

@@ -384,7 +384,7 @@ void lcd_set_rotation(lv_disp_rot_t rotation) {
 #define IMU_ROTATION_STABLE_COUNT       2     // Require N consecutive readings before rotation
 #define IMU_STEER_PERIOD_MS             20    // 50 Hz while gyro steering is on
 
-extern bool steer_imu_poll(bool touch);
+extern bool steer_imu_poll(bool touch, bool *rot180);
 
 static void example_imu_rotation_task(void *arg)
 {
@@ -400,8 +400,16 @@ static void example_imu_rotation_task(void *arg)
     TickType_t steer_wake = xTaskGetTickCount();
     for(;;)
     {
-        // Gyro steering reads the IMU itself; the rotation stays where it is meanwhile.
-        if (steer_imu_poll(g_touch_down)) {
+        // Gyro steering reads the IMU itself and sets its orientation instead of auto-rotation;
+        // auto-rotation starts again from it. Compared with the driver every pass, so a set that
+        // missed the LVGL lock is retried.
+        bool steer_rot180 = false;
+        if (steer_imu_poll(g_touch_down, &steer_rot180)) {
+            const lv_disp_rot_t steer_rotation = steer_rot180 ? LV_DISP_ROT_180 : (lv_disp_rot_t)0;
+            if (g_display && g_display->driver && g_display->driver->rotated != steer_rotation) {
+                lcd_set_rotation(steer_rotation);
+            }
+            current_rotation = steer_rotation;
             stable_count = 0;
             xTaskDelayUntil(&steer_wake, pdMS_TO_TICKS(IMU_STEER_PERIOD_MS));
             continue;
