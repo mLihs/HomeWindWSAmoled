@@ -79,7 +79,7 @@ typedef void (*fan_toggle_callback_t)(uint8_t fan_index, bool is_on);
 typedef void (*hr_shift_callback_t)(int8_t steps);
 /** Long press on the fan mode field: the application picks the next mode. */
 typedef void (*fan_mode_callback_t)(void);
-/** Tap on a control page tile (VRC_MODE_TOUCH only). */
+/** Tap on a control page tile (VRC_MODE_TOUCH and the page shown only). */
 typedef void (*vrc_command_callback_t)(vrc_command_t command);
 /** Control page shown or left: swipe, or in the caller's task homewind_set_vrc_mode() without a page. */
 typedef void (*vrc_page_callback_t)(bool shown);
@@ -204,7 +204,8 @@ void homewind_set_vrc_mode(vrc_mode_t mode);
 
 /**
  * @brief Status lines of the control page
- * @param app App name shown with VRC_STATE_APP (NULL or "" shows "Active"); up to 32 characters
+ * @param app App name shown with VRC_STATE_APP (NULL or "" shows "Active"); up to 32 characters,
+ *        characters without a glyph in the font show as '?'
  */
 void homewind_set_vrc_status(vrc_state_t state, const char* app);
 
@@ -217,7 +218,8 @@ void homewind_set_vrc_steer(int16_t steer);
 
 /**
  * @brief Register the tile and page callbacks (NULL to disable)
- * @note A press that ends in a swipe or moves more than a few pixels sends no command.
+ * @note A press that ends in a swipe or moves more than a few pixels sends no command, nor
+ *       does a press held on the page while the mode changes.
  */
 void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
 

@@ -90,7 +90,7 @@ patch_lvgl_include "$FILE"
 
 #####################################
 # 56px Icons – 1 Herz, 4 Herz getrennt, 5 Kurbel, 6 Lüfter, 9 Blitz (Screensaver, Boot, Fan Setup),
-# ; Pfeil (Lenken, add_icons.py)
+# ; Pfeil links, < Pfeil rechts (Lenken, add_icons.py)
 #####################################
 FILE="$OUTDIR/lv_font_icon_56.c"
 lv_font_conv \
@@ -98,7 +98,7 @@ lv_font_conv \
   --size 56 \
   --bpp 4 \
   --format lvgl \
-  --range 49,52-54,57,59 \
+  --range 49,52-54,57,59-60 \
   --no-compress \
   --output "$FILE"
 

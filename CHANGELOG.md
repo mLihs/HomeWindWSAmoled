@@ -10,13 +10,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 - Virtual Ride Control:
   - "VRC Off" / "VRC Touch" / "VRC Karoo" badge after "Trainer" (`homewind_set_vrc_mode()`, hidden by default).
   - Control page as a state of the main screen: a left swipe shows it, a right swipe goes back. Black status bar, "Shifting and steering:" with the state or the app (`homewind_set_vrc_status()`), steer bar (`homewind_set_vrc_steer()`), turn left | turn right, shift down | "Gear" | shift up.
-  - `homewind_set_vrc_callbacks()`: a tap on a tile (on release, `VRC_MODE_TOUCH` only) and page shown or left. With `VRC_MODE_KAROO` the tiles are grey and send nothing.
+  - `homewind_set_vrc_callbacks()`: a tap on a tile (on release, `VRC_MODE_TOUCH` only, page shown) and page shown or left. With `VRC_MODE_KAROO` the tiles are grey and send nothing. A press held on the page while the mode changes sends nothing.
+  - App name characters without a glyph in Inter Bold 24 (`$ ( ) [ ] { } |` and the backtick) show as "?".
 - `powersave_hold()`: the main screen neither dims nor goes to the screensaver while held.
-- Icon 56: arrow ";" (`ICON_ARROW`, Figma 1670:1541) in `FanFont.ttf`; `add_icons.py` takes icons drawn in a frame other than 32 px.
+- Icon 56: arrows left ";" (`ICON_ARROW`, Figma 1670:1541) and right "<" (`ICON_ARROW_RIGHT`, the same path turned by 180 degrees in `add_icons.py`) in `FanFont.ttf`; `add_icons.py` takes icons drawn in a frame other than 32 px.
 
 ### Changed
 - Badges are 23 px high with 5 px left and right (were 28 px and 10 px, Figma padding), so three badges fit next to the gear. The badge row moved from y 13 to 15 (main screen and screensaver); the text stays where it was.
-- A press that turns into a swipe no longer triggers the control it started on (also a tap on the pink block that ends in a swipe opens no QR modal).
+- A press that turns into a swipe no longer triggers the control it started on (also a tap on the pink block that ends in a swipe opens no QR modal). The rest of a touch after a swipe or a wake is ignored until release.
+- A press on the main screen background (gaps, inactive fields) stays there: moving onto a control no longer presses it.
 - LICENSE: copyright holder is Martin Lihs (was "HomeWind Project").
 - README: License section (MIT).
 - `library.properties`: url points to the GitHub repository (was github.com/homewind); author and maintainer Martin Lihs.

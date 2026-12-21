@@ -284,8 +284,9 @@ static void handle_gesture(lv_dir_t dir)
 
 /* --- Touch: a press that wakes the display triggers nothing, also not on release.
  *     A press that turns into a swipe triggers nothing either; on a control page tile a
- *     move beyond TAP_SLOP is enough. Plus, minus and the tiles act on click (one step per
- *     tap), the mode field on a long press. --- */
+ *     move beyond TAP_SLOP is enough. After a wake or a swipe the rest of the touch is
+ *     ignored until release. Plus, minus and the tiles act on click (one step per tap),
+ *     the mode field on a long press. --- */
 static void control_event_cb(lv_event_t *e)
 {
     const lv_event_code_t code = lv_event_get_code(e);
@@ -297,11 +298,13 @@ static void control_event_cb(lv_event_t *e)
         lv_indev_get_point(lv_indev_get_act(), &press_point);
         long_press_fired = false;
         press_start_ms = lv_tick_get();
+        if (press_ignored) lv_indev_wait_release(lv_indev_get_act());
         return;
     }
     if (press_ignored) return;
     if (code == LV_EVENT_GESTURE) {
         press_moved = true;
+        lv_indev_wait_release(lv_indev_get_act());
         handle_gesture(lv_indev_get_gesture_dir(lv_indev_get_act()));
         return;
     }
@@ -341,7 +344,8 @@ static void control_event_cb(lv_event_t *e)
         case CTRL_VRC_SHIFT_DOWN:
         case CTRL_VRC_TURN_LEFT:
         case CTRL_VRC_TURN_RIGHT:
-            if (code == LV_EVENT_CLICKED && vrc_mode == VRC_MODE_TOUCH && vrc_command_callback)
+            if (code == LV_EVENT_CLICKED && vrc_page_shown && vrc_mode == VRC_MODE_TOUCH &&
+                vrc_command_callback)
                 vrc_command_callback((vrc_command_t)(ctrl - CTRL_VRC_SHIFT_UP));
             break;
         default:
@@ -837,15 +841,11 @@ static void create_vrc_page(lv_obj_t *parent, lv_coord_t w, lv_coord_t h)
     lv_obj_set_style_bg_opa(vrc_dot, LV_OPA_COVER, 0);
     lv_obj_center(vrc_dot);
 
-    /* One arrow glyph (icon 56, 46 × 37 as in Figma), turned by 180 degrees for right */
+    /* Arrows left and right (icon 56, 46 × 37 as in Figma) */
     lv_obj_t *turn = create_control_row(vrc_page, VRC_TURN_H);
     lv_obj_align(turn, LV_ALIGN_BOTTOM_MID, 0, -(VRC_SHIFT_H + SCREEN_GAP));
     lv_obj_set_style_text_font(create_vrc_tile(turn, VRC_TURN_LEFT, ICON_ARROW), &lv_font_icon_56, 0);
-    lv_obj_t *right = create_vrc_tile(turn, VRC_TURN_RIGHT, ICON_ARROW);
-    lv_obj_set_style_text_font(right, &lv_font_icon_56, 0);
-    lv_obj_set_style_transform_pivot_x(right, LV_PCT(50), 0);
-    lv_obj_set_style_transform_pivot_y(right, LV_PCT(50), 0);
-    lv_obj_set_style_transform_angle(right, 1800, 0);
+    lv_obj_set_style_text_font(create_vrc_tile(turn, VRC_TURN_RIGHT, ICON_ARROW_RIGHT), &lv_font_icon_56, 0);
 
     lv_obj_t *shift = create_control_row(vrc_page, VRC_SHIFT_H);
     lv_obj_align(shift, LV_ALIGN_BOTTOM_MID, 0, 0);
@@ -1124,6 +1124,9 @@ static void create_main_screen(void)
     lv_obj_set_style_bg_color(scr_main, lv_color_hex(COLOR_BG_APP), 0);
     lv_obj_set_style_bg_opa(scr_main, LV_OPA_COVER, 0);
     make_control(scr_main, CTRL_NONE);
+    /* Screens have no PRESS_LOCK: a press on the background would move on to the control
+     * under the finger as a new press */
+    lv_obj_add_flag(scr_main, LV_OBJ_FLAG_PRESS_LOCK);
 
     lv_obj_t *stack = main_stack = lv_obj_create(scr_main);
     apply_transparent_container_style(stack);
@@ -1427,6 +1430,10 @@ void homewind_set_fan_toggle_callback(fan_toggle_callback_t callback)
 void homewind_set_vrc_mode(vrc_mode_t mode)
 {
     if (mode == vrc_mode || mode > VRC_MODE_KAROO) return;
+    /* A press held on the page ends without a click */
+    if (vrc_page_shown) {
+        for (lv_indev_t *i = lv_indev_get_next(NULL); i; i = lv_indev_get_next(i)) lv_indev_wait_release(i);
+    }
     vrc_mode = mode;
     if (mode < VRC_MODE_TOUCH) show_vrc_page(false);
     badges_dirty = true;
@@ -1439,10 +1446,16 @@ void homewind_set_vrc_status(vrc_state_t state, const char* app)
 {
     if (state > VRC_STATE_LOST) return;
     if (!app) app = "";
-    if (state == vrc_state && strncmp(app, vrc_app, sizeof(vrc_app) - 1) == 0) return;
+    char name[sizeof(vrc_app)];
+    strncpy(name, app, sizeof(name) - 1);
+    name[sizeof(name) - 1] = '\0';
+    lv_font_glyph_dsc_t g;
+    for (char *c = name; *c; c++) {
+        if (!lv_font_get_glyph_dsc(&lv_font_inter_bold_24, &g, (uint8_t)*c, 0)) *c = '?';
+    }
+    if (state == vrc_state && strcmp(name, vrc_app) == 0) return;
     vrc_state = state;
-    strncpy(vrc_app, app, sizeof(vrc_app) - 1);
-    vrc_app[sizeof(vrc_app) - 1] = '\0';
+    memcpy(vrc_app, name, sizeof(vrc_app));
     vrc_dirty |= VRC_DIRTY_STATUS;
     update_vrc();
 }

@@ -277,13 +277,13 @@ void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callbac
   - `VRC_MODE_TOUCH`: "VRC Touch" (#05B3F3, black text), page with active tiles.
   - `VRC_MODE_KAROO`: "VRC Karoo" (#AF06BB, white text), page with grey tiles that send nothing.
   - A mode without a page leaves a shown page.
-- `homewind_set_vrc_status()`: "Shifting and steering:" and below it "Off", "No Wi-Fi", "Waiting for app", "Active" or "App lost". With `VRC_STATE_APP` and an app name: "Shifting and steering Active:" and the name (up to 32 characters; a name wider than the screen is cut off at the right).
+- `homewind_set_vrc_status()`: "Shifting and steering:" and below it "Off", "No Wi-Fi", "Waiting for app", "Active" or "App lost". With `VRC_STATE_APP` and an app name: "Shifting and steering Active:" and the name (up to 32 characters; characters without a glyph in Inter Bold 24 show as "?"; a name wider than the screen is cut off at the right).
 - `homewind_set_vrc_steer()`: -1000 (full left) .. 1000 (full right) moves the dot over the whole bar. Only a change of at least one pixel redraws.
 - `homewind_set_vrc_callbacks()`:
-  - `command(vrc_command_t)`: a tap on a tile (`VRC_SHIFT_UP`, `VRC_SHIFT_DOWN`, `VRC_TURN_LEFT`, `VRC_TURN_RIGHT`), on release, only with `VRC_MODE_TOUCH`. It runs in the LVGL task with the LVGL lock held: only queue the command there.
+  - `command(vrc_command_t)`: a tap on a tile (`VRC_SHIFT_UP`, `VRC_SHIFT_DOWN`, `VRC_TURN_LEFT`, `VRC_TURN_RIGHT`), on release, only with `VRC_MODE_TOUCH` and the page shown. It runs in the LVGL task with the LVGL lock held: only queue the command there.
   - `page(bool shown)`: the page was shown or left. From a swipe in the LVGL task; from `homewind_set_vrc_mode()` in the caller's task.
-  - A press that wakes the display, turns into a swipe or moves more than 10 px on a tile sends nothing. Any swipe also cancels the tap of the other controls.
-- Swipes: left on the main screen shows the page (`VRC_MODE_TOUCH` or `VRC_MODE_KAROO`), right goes back; not while the settings modal is open. Taps on the "Gear" field and the steer bar do nothing.
+  - A press that wakes the display, turns into a swipe or moves more than 10 px on a tile sends nothing. After a wake or a swipe the rest of the touch is ignored until release, so it also cancels the tap of the other controls. A press held on the page while `homewind_set_vrc_mode()` changes the mode sends nothing.
+- Swipes: left on the main screen shows the page (`VRC_MODE_TOUCH` or `VRC_MODE_KAROO`), right goes back; not while the settings modal is open. Taps on the "Gear" field and the steer bar do nothing; a press that starts there or between the controls stays on the screen background and presses no control it moves onto.
 - Call all four under the LVGL lock. The screensaver shows no VRC badge.
 
 ### Settings Modal Functions
@@ -538,7 +538,7 @@ Badges: Inter Bold 14, 23 px high (6 px above the text, 3 below), 5 px left and 
 - **Inter Black 64px**: HR value
 - **Inter Bold 24px**: HR sensor name, row values, "Disconnected", "Add Sensors", fan mode and speed, screensaver values, QR text, buttons
 - **Inter Bold 14px**: Row sensor names, badges
-- **Icon Font 56px**: U+31, U+34 to U+36, U+39 and U+3B (HR card heart; screensaver heart, disconnected heart, bolt, crank, fan; control page arrow)
+- **Icon Font 56px**: U+31, U+34 to U+36, U+39, U+3B and U+3C (HR card heart; screensaver heart, disconnected heart, bolt, crank, fan; control page arrows)
 - **Icon Font 36px**: U+31 to U+3A (all icons below)
 
 ### Icon Font Mapping (`ui_style_helpers.h`)
@@ -551,7 +551,7 @@ Badges: Inter Bold 14, 23 px high (6 px above the text, 3 below), 5 px left and 
 - **"7" `ICON_PLUS`**, **"8" `ICON_MINUS`**: Fan control (since 1.7.0)
 - **"9" `ICON_BOLT`**: Power (since 1.7.0)
 - **":" `ICON_GEAR`**: Settings (since 1.7.0), update screen (`lv_font_icon_70`, since 1.13.1)
-- **";" `ICON_ARROW`**: Arrow pointing left, control page turn tiles (`lv_font_icon_56` only; turned by 180 degrees for right; unreleased)
+- **";" `ICON_ARROW`**, **"<" `ICON_ARROW_RIGHT`**: Arrows pointing left and right, control page turn tiles (`lv_font_icon_56` only; one Figma icon, `add_icons.py` draws the right arrow from the same path turned by 180 degrees; unreleased)
 
 New glyphs go into `fonts/FanFont.ttf` with `fonts/add_icons.py`, then `fonts/generate_fonts.sh`.
 

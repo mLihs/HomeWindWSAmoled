@@ -7,7 +7,7 @@
 
 LV_FONT_DECLARE(lv_font_inter_bold_14);
 
-/* Icon font glyphs (lv_font_icon_36: 5-9 and ":", lv_font_icon_56: 1, 4, 5, 6, 9, ";", lv_font_icon_70: ":"; fonts/add_icons.py) */
+/* Icon font glyphs (lv_font_icon_36: 5-9 and ":", lv_font_icon_56: 1, 4, 5, 6, 9, ";", "<", lv_font_icon_70: ":"; fonts/add_icons.py) */
 #define ICON_HEART      "1"
 #define ICON_HEART_OFF  "4"
 #define ICON_CRANK      "5"
@@ -16,7 +16,8 @@ LV_FONT_DECLARE(lv_font_inter_bold_14);
 #define ICON_MINUS      "8"
 #define ICON_BOLT       "9"
 #define ICON_GEAR       ":"
-#define ICON_ARROW      ";"     /* points left; turned by 180 degrees for right */
+#define ICON_ARROW      ";"     /* points left */
+#define ICON_ARROW_RIGHT "<"    /* the left arrow turned by 180 degrees */
 
 #define RADIUS_BADGE    5
 #define FAN_DOT_SIZE    12
