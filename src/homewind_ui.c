@@ -40,6 +40,14 @@ LV_FONT_DECLARE(lv_font_icon_70);
 #define FAN_CONTROL_H           132
 #define FAN_SIDE_W              81      // the centre field takes the rest (106)
 #define LONG_PRESS_MS           700
+#define VRC_TEXT_W              (280 - 2 * SCREEN_INSET)
+#define VRC_STEER_W             198
+#define VRC_STEER_DOT           16
+#define VRC_STEER_TRAVEL        ((VRC_STEER_W - VRC_STEER_DOT) / 2)  // dot centre to bar end: 91
+#define VRC_TURN_H              134
+#define VRC_SHIFT_H             160
+#define VRC_GEAR_W              68      // the shift tiles take the rest (100, Figma 102)
+#define TAP_SLOP                10      // a tile press that moves farther is a swipe
 
 /* --- Animation Timing --- */
 #define MODAL_ANIMATION_TIME_MS  180  // Animation duration for modal overlay
@@ -62,9 +70,15 @@ static lv_obj_t *lbl_qr_ip = NULL;
 static bool settings_modal_visible = false;
 static bool ui_refresh_pending = false;  // Flag to refresh UI on modal close
 
-/* --- Status Bar --- */
-static lv_obj_t *badge_app;
-static lv_obj_t *badge_trainer;
+/* --- Status Bar (main screen and control page) --- */
+typedef struct {
+    lv_obj_t *app;
+    lv_obj_t *trainer;
+    lv_obj_t *vrc;
+} status_badges_t;
+
+static status_badges_t main_badges;
+static status_badges_t vrc_badges;
 static badge_state_t app_badge = BADGE_GREY;
 static badge_state_t trainer_badge = BADGE_HIDDEN;
 static bool badges_dirty = true;
@@ -132,6 +146,28 @@ static fan_toggle_callback_t fan_toggle_callback = NULL;
 static hr_shift_callback_t hr_shift_callback = NULL;
 static fan_mode_callback_t fan_mode_callback = NULL;
 
+/* --- Virtual Ride Control page (a state of scr_main: it replaces the stack) --- */
+#define VRC_DIRTY_MODE    0x01
+#define VRC_DIRTY_STATUS  0x02
+#define VRC_DIRTY_STEER   0x04
+#define VRC_DIRTY_ALL     0x07
+
+static lv_obj_t *main_stack;
+static lv_obj_t *vrc_page;
+static lv_obj_t *lbl_vrc_line1;
+static lv_obj_t *lbl_vrc_line2;
+static lv_obj_t *vrc_dot;
+static lv_obj_t *vrc_tiles[4];   /* by vrc_command_t */
+static lv_obj_t *vrc_icons[4];
+static vrc_mode_t vrc_mode = VRC_MODE_HIDDEN;
+static vrc_state_t vrc_state = VRC_STATE_OFF;
+static char vrc_app[33] = "";
+static lv_coord_t vrc_dot_x = 0;   /* from the centre of the bar */
+static bool vrc_page_shown = false;
+static uint8_t vrc_dirty = VRC_DIRTY_ALL;
+static vrc_command_callback_t vrc_command_callback = NULL;
+static vrc_page_callback_t vrc_page_callback = NULL;
+
 /* --- Touch Controls --- */
 typedef enum {
     CTRL_NONE = 0,     /* screen background: a touch only wakes */
@@ -139,10 +175,16 @@ typedef enum {
     CTRL_MINUS,
     CTRL_MODE,
     CTRL_PLUS,
-    CTRL_CLOSE
+    CTRL_CLOSE,
+    CTRL_VRC_SHIFT_UP,     /* control page tiles, in vrc_command_t order */
+    CTRL_VRC_SHIFT_DOWN,
+    CTRL_VRC_TURN_LEFT,
+    CTRL_VRC_TURN_RIGHT
 } control_t;
 
 static bool press_ignored = false;     /* this press only woke the display */
+static bool press_moved = false;       /* this press became a swipe: it acts on nothing */
+static lv_point_t press_point;
 static bool long_press_fired = false;
 static uint32_t press_start_ms = 0;
 
@@ -172,6 +214,8 @@ static void update_badges(void);
 static void update_hr_widget(void);
 static void update_row(bike_row_t *row);
 static void update_fan_control(void);
+static void update_vrc(void);
+static void show_vrc_page(bool on);
 static bool any_fan(void);
 static bool should_skip_main_screen_update(void);
 
@@ -230,8 +274,18 @@ static void animate_overlay_out(void)
                anim_overlay_out_ready_cb, NULL);
 }
 
+/* Swipe (reaches scr_main from any child): left opens the control page, right leaves it */
+static void handle_gesture(lv_dir_t dir)
+{
+    if (settings_modal_visible) return;
+    if (dir == LV_DIR_LEFT && vrc_mode >= VRC_MODE_TOUCH) show_vrc_page(true);
+    else if (dir == LV_DIR_RIGHT) show_vrc_page(false);
+}
+
 /* --- Touch: a press that wakes the display triggers nothing, also not on release.
- *     Plus and minus act on click (one step per tap), the mode field on a long press. --- */
+ *     A press that turns into a swipe triggers nothing either; on a control page tile a
+ *     move beyond TAP_SLOP is enough. Plus, minus and the tiles act on click (one step per
+ *     tap), the mode field on a long press. --- */
 static void control_event_cb(lv_event_t *e)
 {
     const lv_event_code_t code = lv_event_get_code(e);
@@ -239,11 +293,27 @@ static void control_event_cb(lv_event_t *e)
 
     if (code == LV_EVENT_PRESSED) {
         press_ignored = powersave_touch_wakes();
+        press_moved = false;
+        lv_indev_get_point(lv_indev_get_act(), &press_point);
         long_press_fired = false;
         press_start_ms = lv_tick_get();
         return;
     }
     if (press_ignored) return;
+    if (code == LV_EVENT_GESTURE) {
+        press_moved = true;
+        handle_gesture(lv_indev_get_gesture_dir(lv_indev_get_act()));
+        return;
+    }
+    if (code == LV_EVENT_PRESSING && ctrl >= CTRL_VRC_SHIFT_UP) {
+        lv_point_t p;
+        lv_indev_get_point(lv_indev_get_act(), &p);
+        if (LV_ABS(p.x - press_point.x) > TAP_SLOP || LV_ABS(p.y - press_point.y) > TAP_SLOP) {
+            press_moved = true;
+        }
+        return;
+    }
+    if (press_moved) return;
 
     switch (ctrl) {
         case CTRL_SETTINGS:
@@ -267,6 +337,13 @@ static void control_event_cb(lv_event_t *e)
         case CTRL_CLOSE:
             if (code == LV_EVENT_CLICKED) animate_overlay_out();
             break;
+        case CTRL_VRC_SHIFT_UP:
+        case CTRL_VRC_SHIFT_DOWN:
+        case CTRL_VRC_TURN_LEFT:
+        case CTRL_VRC_TURN_RIGHT:
+            if (code == LV_EVENT_CLICKED && vrc_mode == VRC_MODE_TOUCH && vrc_command_callback)
+                vrc_command_callback((vrc_command_t)(ctrl - CTRL_VRC_SHIFT_UP));
+            break;
         default:
             break;
     }
@@ -278,32 +355,56 @@ static void make_control(lv_obj_t *obj, control_t ctrl)
     lv_obj_add_event_cb(obj, control_event_cb, LV_EVENT_ALL, (void *)(intptr_t)ctrl);
 }
 
-/* --- Status Bar (badges, gear) --- */
-static void create_status_bar(lv_obj_t *parent)
+/* --- Status Bar (badges APP, Trainer, VRC; gear) --- */
+static lv_obj_t *create_status_bar(lv_obj_t *parent, status_badges_t *b)
 {
     lv_obj_t *bar = lv_obj_create(parent);
     apply_transparent_container_style(bar);
     lv_obj_set_size(bar, LV_PCT(100), STATUS_BAR_H);
-    /* Square pink bar over the rounded top corners of the HR block */
-    lv_obj_set_style_bg_color(bar, lv_color_hex(COLOR_ACCENT), 0);
-    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
 
-    lv_obj_t *badges = create_badge_row(bar, &badge_app, &badge_trainer);
-    lv_obj_set_pos(badges, 24, 13);
+    lv_obj_t *badges = create_badge_row(bar, &b->app, &b->trainer);
+    b->vrc = create_badge(badges, "");
+    lv_obj_add_flag(b->vrc, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_pos(badges, 24, 15);
 
     lv_obj_t *gear = lv_label_create(bar);
     lv_label_set_text(gear, ICON_GEAR);
     lv_obj_set_style_text_font(gear, &lv_font_icon_36, 0);
     lv_obj_set_style_text_color(gear, lv_color_white(), 0);
     lv_obj_set_pos(gear, 225, 12);  /* glyph 22 × 22 at x 230, y 16: 24 px from the right edge */
+    return bar;
+}
+
+static void set_vrc_badge(lv_obj_t *badge)
+{
+    static const char *const text[] = {"", "VRC Off", "VRC Touch", "VRC Karoo"};
+    if (vrc_mode == VRC_MODE_HIDDEN) {
+        lv_obj_add_flag(badge, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    const uint32_t bg = vrc_mode == VRC_MODE_TOUCH ? COLOR_BADGE_VRC_TOUCH
+                      : vrc_mode == VRC_MODE_KAROO ? COLOR_BADGE_VRC_KAROO : COLOR_BADGE_VRC_OFF;
+    const lv_color_t fg = vrc_mode == VRC_MODE_TOUCH ? lv_color_black()
+                        : vrc_mode == VRC_MODE_KAROO ? lv_color_white() : lv_color_hex(COLOR_BADGE_VRC_OFF_TEXT);
+    lv_label_set_text_static(badge, text[vrc_mode]);
+    lv_obj_set_style_bg_color(badge, lv_color_hex(bg), 0);
+    lv_obj_set_style_text_color(badge, fg, 0);
+    lv_obj_clear_flag(badge, LV_OBJ_FLAG_HIDDEN);
+}
+
+static void set_badges(const status_badges_t *b)
+{
+    set_badge(b->app, app_badge);
+    set_badge(b->trainer, trainer_badge);
+    set_vrc_badge(b->vrc);
 }
 
 static void update_badges(void)
 {
     if (!badges_dirty || should_skip_main_screen_update()) return;
     badges_dirty = false;
-    set_badge(badge_app, app_badge);
-    set_badge(badge_trainer, trainer_badge);
+    set_badges(&main_badges);
+    set_badges(&vrc_badges);
 }
 
 /* --- HR Widget (height follows the hidden rows: 140, 204 or 268) --- */
@@ -573,15 +674,22 @@ static void apply_hr_shift_buttons(void)
     if (fan_center) set_clickable(fan_center, fans_set);
 }
 
+/* Fields side by side, 4 px apart; the row rounds the outer corners */
+static lv_obj_t *create_control_row(lv_obj_t *parent, lv_coord_t h)
+{
+    lv_obj_t *row = lv_obj_create(parent);
+    apply_transparent_container_style(row);
+    lv_obj_set_size(row, LV_PCT(100), h);
+    lv_obj_set_style_radius(row, RADIUS_CONTROL, 0);
+    lv_obj_set_style_clip_corner(row, true, 0);
+    lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+    lv_obj_set_style_pad_column(row, 4, 0);
+    return row;
+}
+
 static void create_fan_control(lv_obj_t *parent)
 {
-    lv_obj_t *control = lv_obj_create(parent);
-    apply_transparent_container_style(control);
-    lv_obj_set_size(control, LV_PCT(100), FAN_CONTROL_H);
-    lv_obj_set_style_radius(control, RADIUS_CONTROL, 0);
-    lv_obj_set_style_clip_corner(control, true, 0);
-    lv_obj_set_flex_flow(control, LV_FLEX_FLOW_ROW);
-    lv_obj_set_style_pad_column(control, 4, 0);
+    lv_obj_t *control = create_control_row(parent, FAN_CONTROL_H);
 
     btn_hr_minus = create_control_field(control, FAN_SIDE_W, CTRL_MINUS);
     lv_obj_set_style_bg_color(btn_hr_minus, lv_color_hex(COLOR_CONTROL_PRESSED), LV_STATE_PRESSED);
@@ -674,6 +782,128 @@ static void update_fan_control(void)
     apply_hr_shift_buttons();
 }
 
+/* --- Control page (Figma 1670:1401): status bar, two status lines, steer bar,
+ *     turn left | turn right, shift down | "Gear" | shift up --- */
+static lv_obj_t *create_vrc_line(lv_obj_t *parent, const lv_font_t *font, lv_coord_t y)
+{
+    lv_obj_t *lbl = lv_label_create(parent);
+    lv_obj_set_style_text_font(lbl, font, 0);
+    lv_obj_set_style_text_color(lbl, lv_color_white(), 0);
+    lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+    lv_label_set_long_mode(lbl, LV_LABEL_LONG_CLIP);
+    lv_obj_set_width(lbl, LV_PCT(100));
+    lv_obj_set_y(lbl, y);
+    lv_label_set_text(lbl, "");
+    return lbl;
+}
+
+static lv_obj_t *create_vrc_tile(lv_obj_t *row, vrc_command_t command, const char *icon)
+{
+    lv_obj_t *tile = vrc_tiles[command] = create_control_field(row, 0, (control_t)(CTRL_VRC_SHIFT_UP + command));
+    lv_obj_set_flex_grow(tile, 1);
+    lv_obj_set_style_bg_color(tile, lv_color_hex(COLOR_CONTROL_PRESSED), LV_STATE_PRESSED);
+    vrc_icons[command] = create_field_icon(tile, icon);
+    return vrc_icons[command];
+}
+
+static void create_vrc_page(lv_obj_t *parent, lv_coord_t w, lv_coord_t h)
+{
+    vrc_page = lv_obj_create(parent);
+    apply_transparent_container_style(vrc_page);
+    lv_obj_set_size(vrc_page, w, h);
+    lv_obj_set_style_pad_all(vrc_page, SCREEN_INSET, 0);
+    lv_obj_add_flag(vrc_page, LV_OBJ_FLAG_HIDDEN);
+
+    /* Black bar; a tap opens the QR modal */
+    make_control(create_status_bar(vrc_page, &vrc_badges), CTRL_SETTINGS);
+
+    /* Screen y as in Figma: baselines 66 (Bold 14, top + 11) and 93 (Bold 24, top + 18), bar 117 */
+    lbl_vrc_line1 = create_vrc_line(vrc_page, &lv_font_inter_bold_14, 55 - SCREEN_INSET);
+    lbl_vrc_line2 = create_vrc_line(vrc_page, &lv_font_inter_bold_24, 75 - SCREEN_INSET);
+
+    lv_obj_t *bar = lv_obj_create(vrc_page);
+    apply_transparent_container_style(bar);
+    lv_obj_set_size(bar, VRC_STEER_W, VRC_STEER_DOT);
+    lv_obj_align(bar, LV_ALIGN_TOP_MID, 0, 117 - SCREEN_INSET);
+    lv_obj_set_style_radius(bar, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(bar, lv_color_hex(COLOR_MODAL_CARD), 0);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
+
+    vrc_dot = lv_obj_create(bar);
+    apply_transparent_container_style(vrc_dot);
+    lv_obj_set_size(vrc_dot, VRC_STEER_DOT, VRC_STEER_DOT);
+    lv_obj_set_style_radius(vrc_dot, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(vrc_dot, lv_color_hex(COLOR_GREEN), 0);
+    lv_obj_set_style_bg_opa(vrc_dot, LV_OPA_COVER, 0);
+    lv_obj_center(vrc_dot);
+
+    /* One arrow glyph (icon 56, 46 × 37 as in Figma), turned by 180 degrees for right */
+    lv_obj_t *turn = create_control_row(vrc_page, VRC_TURN_H);
+    lv_obj_align(turn, LV_ALIGN_BOTTOM_MID, 0, -(VRC_SHIFT_H + SCREEN_GAP));
+    lv_obj_set_style_text_font(create_vrc_tile(turn, VRC_TURN_LEFT, ICON_ARROW), &lv_font_icon_56, 0);
+    lv_obj_t *right = create_vrc_tile(turn, VRC_TURN_RIGHT, ICON_ARROW);
+    lv_obj_set_style_text_font(right, &lv_font_icon_56, 0);
+    lv_obj_set_style_transform_pivot_x(right, LV_PCT(50), 0);
+    lv_obj_set_style_transform_pivot_y(right, LV_PCT(50), 0);
+    lv_obj_set_style_transform_angle(right, 1800, 0);
+
+    lv_obj_t *shift = create_control_row(vrc_page, VRC_SHIFT_H);
+    lv_obj_align(shift, LV_ALIGN_BOTTOM_MID, 0, 0);
+    create_vrc_tile(shift, VRC_SHIFT_DOWN, ICON_MINUS);
+    lv_obj_t *gear = create_control_field(shift, VRC_GEAR_W, CTRL_NONE);
+    lv_obj_clear_flag(gear, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_t *lbl_gear = lv_label_create(gear);
+    lv_label_set_text(lbl_gear, "Gear");
+    lv_obj_set_style_text_font(lbl_gear, &lv_font_inter_bold_14, 0);
+    lv_obj_set_style_text_color(lbl_gear, lv_color_white(), 0);
+    lv_obj_center(lbl_gear);
+    create_vrc_tile(shift, VRC_SHIFT_UP, ICON_PLUS);
+}
+
+/* The stack and its rows keep their own state (hidden rows stay hidden) */
+static void show_vrc_page(bool on)
+{
+    if (on == vrc_page_shown) return;
+    vrc_page_shown = on;
+    if (on) {
+        lv_obj_add_flag(main_stack, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(vrc_page, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_add_flag(vrc_page, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_clear_flag(main_stack, LV_OBJ_FLAG_HIDDEN);
+    }
+    if (vrc_page_callback) vrc_page_callback(on);
+}
+
+static void update_vrc(void)
+{
+    static const char *const state_text[] = {"Off", "No Wi-Fi", "Waiting for app", "Active", "App lost"};
+    if (!vrc_dirty || should_skip_main_screen_update()) return;
+    const uint8_t dirty = vrc_dirty;
+    vrc_dirty = 0;
+
+    if (dirty & VRC_DIRTY_MODE) {
+        /* Karoo input: the tiles stay, inactive like plus/minus at the HR limit */
+        const bool touch = vrc_mode == VRC_MODE_TOUCH;
+        for (uint8_t i = 0; i < 4; i++) {
+            set_clickable(vrc_tiles[i], touch);
+            lv_obj_set_style_text_color(vrc_icons[i], lv_color_hex(touch ? COLOR_WHITE : COLOR_CONTROL_INACTIVE), 0);
+        }
+    }
+    if (dirty & VRC_DIRTY_STATUS) {
+        const bool app = vrc_state == VRC_STATE_APP && vrc_app[0];
+        const char *text = app ? vrc_app : state_text[vrc_state];
+        lv_label_set_text_static(lbl_vrc_line1, app ? "Shifting and steering Active:" : "Shifting and steering:");
+        /* Centred if it fits, otherwise left-aligned and cut off at the right edge */
+        lv_coord_t w = lv_txt_get_width(text, strlen(text), &lv_font_inter_bold_24, 0, LV_TEXT_FLAG_NONE);
+        lv_obj_set_style_text_align(lbl_vrc_line2, w > VRC_TEXT_W ? LV_TEXT_ALIGN_LEFT : LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_text(lbl_vrc_line2, text);
+    }
+    if (dirty & VRC_DIRTY_STEER) {
+        lv_obj_align(vrc_dot, LV_ALIGN_CENTER, vrc_dot_x, 0);
+    }
+}
+
 /* --- Screensaver content --- */
 static void update_powersave_display(void)
 {
@@ -721,12 +951,14 @@ static void update_main_widgets(void)
     cadence_row.dirty = ROW_DIRTY_ALL;
     fan_control_dirty = true;
     fan_dots_dirty = true;
+    vrc_dirty = VRC_DIRTY_ALL;
 
     update_badges();
     update_hr_widget();
     update_row(&power_row);
     update_row(&cadence_row);
     update_fan_control();
+    update_vrc();
 }
 
 /* --- Settings Modal --- */
@@ -893,7 +1125,7 @@ static void create_main_screen(void)
     lv_obj_set_style_bg_opa(scr_main, LV_OPA_COVER, 0);
     make_control(scr_main, CTRL_NONE);
 
-    lv_obj_t *stack = lv_obj_create(scr_main);
+    lv_obj_t *stack = main_stack = lv_obj_create(scr_main);
     apply_transparent_container_style(stack);
     lv_obj_set_size(stack, w, h);
     lv_obj_set_style_pad_all(stack, SCREEN_INSET, 0);
@@ -912,12 +1144,16 @@ static void create_main_screen(void)
     lv_obj_set_style_pad_row(top, 0, 0);
     make_control(top, CTRL_SETTINGS);
 
-    create_status_bar(top);
+    lv_obj_t *bar = create_status_bar(top, &main_badges);
+    /* Square pink bar over the rounded top corners of the HR block */
+    lv_obj_set_style_bg_color(bar, lv_color_hex(COLOR_ACCENT), 0);
+    lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
     create_hr_widget(top);
     create_row(stack, &power_row, ICON_BOLT);
     create_row(stack, &cadence_row, ICON_CRANK);
     create_fan_control(stack);
 
+    create_vrc_page(scr_main, w, h);
     create_settings_modal();
     update_main_widgets();
 }
@@ -1182,6 +1418,50 @@ void homewind_set_fan_control_callbacks(hr_shift_callback_t shift, fan_mode_call
 void homewind_set_fan_toggle_callback(fan_toggle_callback_t callback)
 {
     fan_toggle_callback = callback;
+}
+
+/* ============================================================================
+ * Virtual Ride Control
+ * ============================================================================ */
+
+void homewind_set_vrc_mode(vrc_mode_t mode)
+{
+    if (mode == vrc_mode || mode > VRC_MODE_KAROO) return;
+    vrc_mode = mode;
+    if (mode < VRC_MODE_TOUCH) show_vrc_page(false);
+    badges_dirty = true;
+    vrc_dirty |= VRC_DIRTY_MODE;
+    update_badges();
+    update_vrc();
+}
+
+void homewind_set_vrc_status(vrc_state_t state, const char* app)
+{
+    if (state > VRC_STATE_LOST) return;
+    if (!app) app = "";
+    if (state == vrc_state && strncmp(app, vrc_app, sizeof(vrc_app) - 1) == 0) return;
+    vrc_state = state;
+    strncpy(vrc_app, app, sizeof(vrc_app) - 1);
+    vrc_app[sizeof(vrc_app) - 1] = '\0';
+    vrc_dirty |= VRC_DIRTY_STATUS;
+    update_vrc();
+}
+
+void homewind_set_vrc_steer(int16_t steer)
+{
+    if (steer > 1000) steer = 1000;
+    if (steer < -1000) steer = -1000;
+    const lv_coord_t x = (lv_coord_t)(steer * VRC_STEER_TRAVEL / 1000);
+    if (x == vrc_dot_x) return;
+    vrc_dot_x = x;
+    vrc_dirty |= VRC_DIRTY_STEER;
+    update_vrc();
+}
+
+void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page)
+{
+    vrc_command_callback = command;
+    vrc_page_callback = page;
 }
 
 void homewind_set_qr_code_url(const char* url)

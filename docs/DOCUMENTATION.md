@@ -14,10 +14,11 @@ hardware:
   - display: SH8601 AMOLED (280×456 pixels, QSPI)
   - touch: FT3168 (I2C)
 features:
-  - Status Badges (APP, Trainer)
+  - Status Badges (APP, Trainer, VRC)
   - HR Card
   - Power and Cadence Rows
   - Fan Control (plus/minus, mode, speed, 4 fan dots)
+  - Virtual Ride Control Page (shift and turn tiles, steer bar)
   - Power Save Modes (screensaver, panel off)
   - Touch Screen Support
   - QR Code Settings
@@ -50,7 +51,8 @@ author: HomeWind Project
 HomeWindWSAmoled is an Arduino library for ESP32-based fitness/cycling devices featuring AMOLED display support, LVGL graphics, and intelligent power management.
 
 ### Key Features
-- **Status Bar**: pink, one block with the HR card; "APP" and "Trainer" badges (grey with white text, orange, green) and the settings gear
+- **Status Bar**: pink, one block with the HR card; "APP" and "Trainer" badges (grey with white text, orange, green), the "VRC Off" / "VRC Touch" / "VRC Karoo" badge and the settings gear
+- **Virtual Ride Control Page**: a left swipe on the main screen shows it, a right swipe goes back. Status lines, steer bar, turn left | turn right, shift down | "Gear" | shift up
 - **HR Card**: Heart rate value and sensor name, or sensor name and "Disconnected", or "Add Sensors"; grows when rows are hidden
 - **Power and Cadence Rows**: Source name and "210 W" / "85 RPM", or "Disconnected"; hidden without a source
 - **Fan Control**: Minus | mode, fan speed and four fan dots | plus. Plus/minus shift the HR range, a long press on the mode field changes the mode (the application decides). With all four slots `FAN_STATE_NOT_CONFIGURATED` the field shows a grey fan icon and "Setup Fans"; plus, minus and the long press do nothing
@@ -107,11 +109,17 @@ scr_ap (AP Screen) - "Wi-Fi Setup" when captive portal active
 scr_main (Main Screen)
 ├── stack (Flex Column, gap 8, 2 px margin all round)
 │   ├── top (pink block, flex grow, rounded at the bottom; a tap opens the modal)
-│   │   ├── status bar (44 px: APP and Trainer badges 28 px high, settings gear)
+│   │   ├── status bar (44 px: APP, Trainer and VRC badges 23 px high, settings gear)
 │   │   └── card_hr (HR card, flex grow: 140, 204 or 268 px)
 │   ├── power row (56 px, hidden without a source)
 │   ├── cadence row (56 px, hidden without a source)
 │   └── fan control (132 px: minus | mode, speed, dots | plus)
+├── vrc_page (control page, hidden; while shown the stack is hidden, its rows keep their state)
+│   ├── status bar (black, same badges and gear; a tap opens the modal)
+│   ├── "Shifting and steering:" (Inter Bold 14) and the state or app name (Inter Bold 24)
+│   ├── steer bar (198×16, green 16 px dot)
+│   ├── turn row (134 px: arrow left | arrow right)
+│   └── shift row (160 px: minus | "Gear" 68 px | plus)
 └── settings_overlay (full-screen modal)
     ├── QR area (244×244) with qr_code_widget
     ├── "Scan to Open Homewind"
@@ -254,6 +262,30 @@ homewind_set_fan_control_callbacks(
 
 `homewind_set_fan_toggle_callback()` is deprecated since 1.7.0: the main screen has no fan toggles, the callback is stored and never called.
 
+### Virtual Ride Control (unreleased)
+
+```c
+void homewind_set_vrc_mode(vrc_mode_t mode);
+void homewind_set_vrc_status(vrc_state_t state, const char* app);
+void homewind_set_vrc_steer(int16_t steer);
+void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
+```
+
+- `homewind_set_vrc_mode()`: the VRC badge after "Trainer" and the control page.
+  - `VRC_MODE_HIDDEN` (default): no badge, no page.
+  - `VRC_MODE_OFF`: "VRC Off" (#1E2733, grey text), no page.
+  - `VRC_MODE_TOUCH`: "VRC Touch" (#05B3F3, black text), page with active tiles.
+  - `VRC_MODE_KAROO`: "VRC Karoo" (#AF06BB, white text), page with grey tiles that send nothing.
+  - A mode without a page leaves a shown page.
+- `homewind_set_vrc_status()`: "Shifting and steering:" and below it "Off", "No Wi-Fi", "Waiting for app", "Active" or "App lost". With `VRC_STATE_APP` and an app name: "Shifting and steering Active:" and the name (up to 32 characters; a name wider than the screen is cut off at the right).
+- `homewind_set_vrc_steer()`: -1000 (full left) .. 1000 (full right) moves the dot over the whole bar. Only a change of at least one pixel redraws.
+- `homewind_set_vrc_callbacks()`:
+  - `command(vrc_command_t)`: a tap on a tile (`VRC_SHIFT_UP`, `VRC_SHIFT_DOWN`, `VRC_TURN_LEFT`, `VRC_TURN_RIGHT`), on release, only with `VRC_MODE_TOUCH`. It runs in the LVGL task with the LVGL lock held: only queue the command there.
+  - `page(bool shown)`: the page was shown or left. From a swipe in the LVGL task; from `homewind_set_vrc_mode()` in the caller's task.
+  - A press that wakes the display, turns into a swipe or moves more than 10 px on a tile sends nothing. Any swipe also cancels the tap of the other controls.
+- Swipes: left on the main screen shows the page (`VRC_MODE_TOUCH` or `VRC_MODE_KAROO`), right goes back; not while the settings modal is open. Taps on the "Gear" field and the steer bar do nothing.
+- Call all four under the LVGL lock. The screensaver shows no VRC badge.
+
 ### Settings Modal Functions
 
 #### `void homewind_show_update_screen(void)` (since 1.13.0)
@@ -288,6 +320,9 @@ Initialize the power save system. Called automatically by `homewind_init()`.
 
 #### `void powersave_lock(void)` / `void powersave_unlock(void)`
 Lock/unlock powersave. When locked (Boot or AP screen active), dimming and soft powersave are disabled. Call `powersave_lock()` before display init, `powersave_unlock()` when showing main screen.
+
+#### `void powersave_hold(bool hold)` (unreleased)
+While held, the main screen neither dims nor goes to the screensaver; a dimmed screen returns to full brightness. The screensaver and a switched-off panel stay until a touch. Homewind holds while the control page is shown and an app is connected. Call under the LVGL lock.
 
 #### `void on_user_activity(void)`
 Reset inactivity timer and return to active state. Called automatically on touch.
@@ -462,14 +497,18 @@ set_state_active();               // Force active state
 #define COLOR_GREEN             0x06BB60   /* fan on, badge connected */
 #define COLOR_WARNING           0xFC9300   /* fan error, badge lost */
 #define COLOR_BADGE_GREY        0x3D4F67
+#define COLOR_BADGE_VRC_OFF     0x1E2733   /* "VRC Off", text COLOR_BADGE_VRC_OFF_TEXT */
+#define COLOR_BADGE_VRC_OFF_TEXT 0x7E7E7E
+#define COLOR_BADGE_VRC_TOUCH   0x05B3F3   /* "VRC Touch", black text */
+#define COLOR_BADGE_VRC_KAROO   0xAF06BB   /* "VRC Karoo", white text */
 #define COLOR_DISCONNECTED      0x999999
 ```
 
 ### Layout (homewind_ui.c)
 ```c
 #define RADIUS_CARD      28   // HR card, rows
-#define RADIUS_CONTROL   32   // fan control
-#define RADIUS_FIELD     8    // minus, mode, plus fields
+#define RADIUS_CONTROL   32   // fan control, control page rows
+#define RADIUS_FIELD     8    // minus, mode, plus fields, control page tiles
 #define RADIUS_BUTTON    36   // QR close button
 #define RADIUS_QR        24   // QR area
 #define SCREEN_GAP       8
@@ -477,7 +516,13 @@ set_state_active();               // Force active state
 #define ROW_H            56
 #define FAN_CONTROL_H    132
 #define LONG_PRESS_MS    700  // mode field
+#define VRC_STEER_W      198  // control page: steer bar, dot 16 px
+#define VRC_TURN_H       134
+#define VRC_SHIFT_H      160
+#define VRC_GEAR_W       68
+#define TAP_SLOP         10   // a tile press that moves further sends nothing
 ```
+Badges: Inter Bold 14, 23 px high (6 px above the text, 3 below), 5 px left and right, 8 px apart; the row starts at x 24, y 15.
 
 ### Animation and Timing
 ```c
@@ -493,7 +538,7 @@ set_state_active();               // Force active state
 - **Inter Black 64px**: HR value
 - **Inter Bold 24px**: HR sensor name, row values, "Disconnected", "Add Sensors", fan mode and speed, screensaver values, QR text, buttons
 - **Inter Bold 14px**: Row sensor names, badges
-- **Icon Font 56px**: U+31 to U+36 and U+39 (HR card heart; screensaver heart, disconnected heart, bolt, crank, fan)
+- **Icon Font 56px**: U+31, U+34 to U+36, U+39 and U+3B (HR card heart; screensaver heart, disconnected heart, bolt, crank, fan; control page arrow)
 - **Icon Font 36px**: U+31 to U+3A (all icons below)
 
 ### Icon Font Mapping (`ui_style_helpers.h`)
@@ -506,6 +551,7 @@ set_state_active();               // Force active state
 - **"7" `ICON_PLUS`**, **"8" `ICON_MINUS`**: Fan control (since 1.7.0)
 - **"9" `ICON_BOLT`**: Power (since 1.7.0)
 - **":" `ICON_GEAR`**: Settings (since 1.7.0), update screen (`lv_font_icon_70`, since 1.13.1)
+- **";" `ICON_ARROW`**: Arrow pointing left, control page turn tiles (`lv_font_icon_56` only; turned by 180 degrees for right; unreleased)
 
 New glyphs go into `fonts/FanFont.ttf` with `fonts/add_icons.py`, then `fonts/generate_fonts.sh`.
 
@@ -728,7 +774,7 @@ All widgets follow this pattern:
 
 #### Icon Font Implementation
 - Icons use ASCII characters mapped to the icon font (`ICON_*` in `ui_style_helpers.h`, see [Icon Font Mapping](#icon-font-mapping-ui_style_helpersh))
-- HR card and screensaver: `lv_font_icon_56`; rows, fan control and status bar: `lv_font_icon_36`; update screen gear: `lv_font_icon_70`
+- HR card, screensaver and control page arrows: `lv_font_icon_56`; rows, fan control, control page plus/minus and status bar: `lv_font_icon_36`; update screen gear: `lv_font_icon_70`
 
 #### Thread Safety
 - All UI updates should be called from LVGL task context
@@ -834,12 +880,21 @@ typedef void (*hr_shift_callback_t)(int8_t steps);  // -1 = plus, +1 = minus
 typedef void (*fan_mode_callback_t)(void);           // long press on the mode field
 void homewind_set_fan_toggle_callback(fan_toggle_callback_t callback);  // deprecated
 
+// Virtual Ride Control
+void homewind_set_vrc_mode(vrc_mode_t mode);
+void homewind_set_vrc_status(vrc_state_t state, const char* app);
+void homewind_set_vrc_steer(int16_t steer);  // -1000 left .. 1000 right
+void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
+typedef void (*vrc_command_callback_t)(vrc_command_t command);  // tap on a tile
+typedef void (*vrc_page_callback_t)(bool shown);
+
 // Settings
 void homewind_set_qr_code_url(const char* url);
 void homewind_hide_settings_overlay(void);
 
 // Power Save
 void powersave_init(void);
+void powersave_hold(bool hold);
 void on_user_activity(void);
 void homewind_powersave_wake(void);
 void set_state_active(void);

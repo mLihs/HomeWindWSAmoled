@@ -48,6 +48,7 @@ static uint32_t last_activity_time = 0;
 static uint32_t screensaver_activity_time = 0;  /* panel-off countdown */
 static lv_timer_t *inactivity_timer = NULL;
 static bool powersave_locked = true;  /* Locked at init (Boot screen active) */
+static bool powersave_held = false;
 static int16_t last_brightness = -1;  /* last value sent to the panel, -1 = unknown */
 
 /* --- Screen Objects --- */
@@ -295,7 +296,7 @@ static void create_powersave_screen(void)
     lv_obj_add_event_cb(scr_powersave, overlay_touch_event_cb, LV_EVENT_PRESSED, NULL);
 
     lv_obj_t *badges = create_badge_row(scr_powersave, &ps_badge_app, &ps_badge_trainer);
-    lv_obj_align(badges, LV_ALIGN_TOP_MID, 0, 13);
+    lv_obj_align(badges, LV_ALIGN_TOP_MID, 0, 15);
 
     lv_obj_t *column = lv_obj_create(scr_powersave);
     apply_transparent_container_style(column);
@@ -337,7 +338,7 @@ static void deferred_soft_powersave_cb(lv_timer_t *timer)
 {
     LV_UNUSED(timer);
     powersave_transition_pending = false;
-    if (!powersave_locked) {
+    if (!powersave_locked && !powersave_held) {
         set_state_soft_powersave();
     }
 }
@@ -364,6 +365,11 @@ void powersave_unlock(void)
     powersave_locked = false;
 }
 
+void powersave_hold(bool hold)
+{
+    powersave_held = hold;
+}
+
 /* --- Inactivity Timer Callback --- */
 static void inactivity_timer_cb(lv_timer_t *timer)
 {
@@ -383,6 +389,16 @@ static void inactivity_timer_cb(lv_timer_t *timer)
     /* Powersave lock (Boot/AP screen): reset timer, no transitions */
     if (powersave_locked) {
         last_activity_time = lv_tick_get();
+        return;
+    }
+
+    /* Hold: the main screen stays at full brightness */
+    if (powersave_held && current_power_state <= UI_POWER_STATE_DIMMED) {
+        last_activity_time = lv_tick_get();
+        if (current_power_state == UI_POWER_STATE_DIMMED) {
+            set_brightness(BRIGHTNESS_FULL);
+            current_power_state = UI_POWER_STATE_ACTIVE;
+        }
         return;
     }
 

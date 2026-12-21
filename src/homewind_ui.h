@@ -48,13 +48,41 @@ typedef enum {
     FAN_MODE_HYBRID
 } fan_mode_t;
 
-/* --- Callbacks (called from the LVGL task, with the LVGL lock held) --- */
+/* Virtual Ride Control: "VRC" badge and the control page */
+typedef enum {
+    VRC_MODE_HIDDEN = 0,       /* no badge, no page */
+    VRC_MODE_OFF,              /* "VRC Off" badge, no page */
+    VRC_MODE_TOUCH,            /* "VRC Touch", page with active tiles */
+    VRC_MODE_KAROO             /* "VRC Karoo", page with inactive tiles (taps ignored) */
+} vrc_mode_t;
+
+/* "Shifting and steering" on the control page */
+typedef enum {
+    VRC_STATE_OFF = 0,         /* "Off" */
+    VRC_STATE_NO_WIFI,         /* "No Wi-Fi" */
+    VRC_STATE_WAITING,         /* "Waiting for app" */
+    VRC_STATE_APP,             /* "Active" and the app name */
+    VRC_STATE_LOST             /* "App lost" */
+} vrc_state_t;
+
+typedef enum {
+    VRC_SHIFT_UP = 0,
+    VRC_SHIFT_DOWN,
+    VRC_TURN_LEFT,
+    VRC_TURN_RIGHT
+} vrc_command_t;
+
+/* --- Callbacks (called with the LVGL lock held, from the LVGL task unless noted) --- */
 /** Deprecated since 1.7.0: the main screen has no fan toggles; never called. */
 typedef void (*fan_toggle_callback_t)(uint8_t fan_index, bool is_on);
 /** Plus or minus tapped. steps: -1 = plus (lower the HR range, more wind), +1 = minus. */
 typedef void (*hr_shift_callback_t)(int8_t steps);
 /** Long press on the fan mode field: the application picks the next mode. */
 typedef void (*fan_mode_callback_t)(void);
+/** Tap on a control page tile (VRC_MODE_TOUCH only). */
+typedef void (*vrc_command_callback_t)(vrc_command_t command);
+/** Control page shown or left: swipe, or in the caller's task homewind_set_vrc_mode() without a page. */
+typedef void (*vrc_page_callback_t)(bool shown);
 
 /* --- Public Functions --- */
 void homewind_create_screens(void);
@@ -162,6 +190,36 @@ void homewind_set_fan_control_callbacks(hr_shift_callback_t shift, fan_mode_call
 
 /** @brief Deprecated since 1.7.0: stored, never called */
 void homewind_set_fan_toggle_callback(fan_toggle_callback_t callback);
+
+/* ============================================================================
+ * Virtual Ride Control (badge after "Trainer"; control page as a state of the main screen)
+ * ============================================================================ */
+
+/**
+ * @brief Badge and page: with VRC_MODE_TOUCH or VRC_MODE_KAROO a left swipe on the main
+ *        screen opens the control page, a right swipe goes back. Any other mode leaves the page.
+ * @note Call under the LVGL lock. Default: VRC_MODE_HIDDEN.
+ */
+void homewind_set_vrc_mode(vrc_mode_t mode);
+
+/**
+ * @brief Status lines of the control page
+ * @param app App name shown with VRC_STATE_APP (NULL or "" shows "Active"); up to 32 characters
+ */
+void homewind_set_vrc_status(vrc_state_t state, const char* app);
+
+/**
+ * @brief Current steering: the dot on the bar moves from the centre to the side
+ * @param steer -1000 (full left) .. 1000 (full right), 0 = straight; redrawn only when the
+ *        dot moves by a pixel
+ */
+void homewind_set_vrc_steer(int16_t steer);
+
+/**
+ * @brief Register the tile and page callbacks (NULL to disable)
+ * @note A press that ends in a swipe or moves more than a few pixels sends no command.
+ */
+void homewind_set_vrc_callbacks(vrc_command_callback_t command, vrc_page_callback_t page);
 
 /* ============================================================================
  * Settings & Utility

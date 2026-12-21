@@ -3,9 +3,11 @@
 
 Paths are the Figma icons (file "Homewind", 32 px frames), drawn at 1 px = 32 units
 around the centre of the existing icons (512, 448), so they match icon "36" (size 32).
+An icon with a frame of 56 px is drawn at 1 px = 1024 / 56 units for icon 56.
 Re-running replaces the glyphs. Afterwards run generate_fonts.sh.
 
   '7' plus (1241:4990)  '8' minus (1241:4989)  '9' bolt (1241:4991)  ':' gear (1241:4992)
+  ';' arrow left (1670:1541, 56 px frame; turned by 180 degrees it points right)
 """
 import math
 import os
@@ -25,7 +27,7 @@ def ring(cx, cy, r):
     return f"M{cx - r} {cy}A{r} {r} 0 1 0 {cx + r} {cy}A{r} {r} 0 1 0 {cx - r} {cy}Z"
 
 
-# (char, glyph name, filled paths, hole paths) in SVG pixels, y down
+# (char, glyph name, filled paths, hole paths[, frame px, default 32]) in SVG pixels, y down
 ICONS = [
     ("7", "plus", ["M12 1H20V12H31V20H20V31H12V20H1V12H12V1Z"], []),
     ("8", "minus", ["M1 12H31V20H1V12Z"], []),
@@ -42,13 +44,19 @@ ICONS = [
         # ring: circle r 5.5 with stroke 3.66667
         ring(16, 16, 5.5 + 3.66667 / 2),
     ], [ring(16, 16, 5.5 - 3.66667 / 2)]),
+    # 45.48 x 37.47 px, moved by (5.2583, 9.2646) into the middle of the frame
+    (";", "arrow", [
+        "M28.6597 14.7354L19.9741 24.0001H50.7417V32.0001H19.9741L28.6597 41.2647L22.8237 46.7353"
+        "L5.2583 28L22.8237 9.2646L28.6597 14.7354Z",
+    ], [], 56),
 ]
 
 
-def contours(svg_path):
+def contours(svg_path, frame=32):
     """SVG path -> list of contours in font units (each a RecordingPen value list)."""
     rec = RecordingPen()
-    t = (SCALE, 0, 0, -SCALE, CENTRE[0] - 16 * SCALE, CENTRE[1] + 16 * SCALE)
+    scale = SCALE * 32 / frame
+    t = (scale, 0, 0, -scale, CENTRE[0] - frame / 2 * scale, CENTRE[1] + frame / 2 * scale)
     parse_path(svg_path, TransformPen(rec, t))
     out, cur = [], []
     for op, args in rec.value:
@@ -97,11 +105,11 @@ def to_quadratic(contour):
     return rec.value
 
 
-def build(filled, holes):
+def build(filled, holes, frame):
     pen = TTGlyphPen(None)
     for paths, clockwise in ((filled, True), (holes, False)):
         for svg in paths:
-            for c in contours(svg):
+            for c in contours(svg, frame):
                 c = to_quadratic(c)
                 # TrueType: filled contours clockwise (negative area with y up)
                 if (area(c) < 0) != clockwise:
@@ -116,10 +124,10 @@ def main():
     order = font.getGlyphOrder()
     glyf = font["glyf"]
     cmap = font.getBestCmap()
-    for char, name, filled, holes in ICONS:
+    for char, name, filled, holes, *frame in ICONS:
         # post format 3 stores no names: a glyph added before comes back named after its char
         name = cmap.get(ord(char), name)
-        glyph = build(filled, holes)
+        glyph = build(filled, holes, frame[0] if frame else 32)
         glyph.recalcBounds(glyf)
         if name not in order:
             order.append(name)

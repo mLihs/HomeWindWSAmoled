@@ -51,6 +51,12 @@ void powersave_init(void);
 void on_user_activity(void);
 void powersave_lock(void);    /* Lock powersave (Boot/AP screen active) */
 void powersave_unlock(void);  /* Unlock powersave (Main screen active) */
+/**
+ * @brief While held, the main screen neither dims nor goes to the screensaver; a dimmed
+ *        screen returns to full brightness. Screensaver and panel off stay until a touch.
+ *        Call under the LVGL lock.
+ */
+void powersave_hold(bool hold);
 ui_power_state_t get_ui_power_state(void);
 void set_state_active(void);
 void set_state_dimmed(void);

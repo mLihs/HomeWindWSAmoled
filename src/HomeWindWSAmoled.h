@@ -9,10 +9,11 @@
  * Version: 1.7.1
  * 
  * Features:
- * - Status bar with APP and Trainer badges
+ * - Status bar with APP, Trainer and VRC badges
  * - Heart Rate (HR) card with sensor state management
  * - Power and cadence rows
  * - Fan control (plus/minus, mode, speed, up to 4 fan dots)
+ * - Virtual Ride Control page (swipe left: shift and turn tiles, steer bar)
  * - Power save modes (Active, Dimmed, Screensaver, Panel Off)
  * - Touch screen support
  * - QR code settings modal
