@@ -51,6 +51,7 @@ homewind_set_fan_control_callbacks	KEYWORD2
 homewind_set_vrc_mode	KEYWORD2
 homewind_set_vrc_status	KEYWORD2
 homewind_set_vrc_steer	KEYWORD2
+homewind_set_vrc_gyro	KEYWORD2
 homewind_set_vrc_callbacks	KEYWORD2
 homewind_set_vrc_steer_callback	KEYWORD2
 homewind_steer_enable	KEYWORD2

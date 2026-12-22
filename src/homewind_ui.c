@@ -45,6 +45,7 @@ LV_FONT_DECLARE(lv_font_icon_70);
 #define VRC_STEER_DOT           16
 #define VRC_STEER_TRAVEL        ((VRC_STEER_W - VRC_STEER_DOT) / 2)  // dot centre to bar end: 91
 #define VRC_STEER_TOUCH_PAD     24      // touch area 246 × 64, 9 px clear of the turn row
+#define VRC_FLASH_MS            200     // bar lit after gyro steering was switched
 #define VRC_TURN_H              134
 #define VRC_SHIFT_H             FAN_CONTROL_H   // the bottom row stays in place when swiping
 #define VRC_GEAR_W              68      // the shift tiles take the rest (100, Figma 102)
@@ -151,7 +152,8 @@ static fan_mode_callback_t fan_mode_callback = NULL;
 #define VRC_DIRTY_MODE    0x01
 #define VRC_DIRTY_STATUS  0x02
 #define VRC_DIRTY_STEER   0x04
-#define VRC_DIRTY_ALL     0x07
+#define VRC_DIRTY_GYRO    0x08
+#define VRC_DIRTY_ALL     0x0F
 
 static lv_obj_t *main_stack;
 static lv_obj_t *vrc_page;
@@ -165,6 +167,7 @@ static vrc_mode_t vrc_mode = VRC_MODE_HIDDEN;
 static vrc_state_t vrc_state = VRC_STATE_OFF;
 static char vrc_app[33] = "";
 static lv_coord_t vrc_dot_x = 0;   /* from the centre of the bar */
+static bool vrc_gyro = false;      /* gyro steering on: the dot is green with VRC_MODE_TOUCH */
 static bool vrc_page_shown = false;
 static uint8_t vrc_dirty = VRC_DIRTY_ALL;
 static vrc_command_callback_t vrc_command_callback = NULL;
@@ -895,6 +898,11 @@ static void update_vrc(void)
         }
         set_clickable(vrc_bar, touch);
     }
+    if (dirty & (VRC_DIRTY_MODE | VRC_DIRTY_GYRO)) {
+        /* Grey only where gyro steering can be switched (Touch input) and is off */
+        const bool off = vrc_mode == VRC_MODE_TOUCH && !vrc_gyro;
+        lv_obj_set_style_bg_color(vrc_dot, lv_color_hex(off ? COLOR_CONTROL_INACTIVE : COLOR_GREEN), 0);
+    }
     if (dirty & VRC_DIRTY_STATUS) {
         const bool app = vrc_state == VRC_STATE_APP && vrc_app[0];
         const char *text = app ? vrc_app : state_text[vrc_state];
@@ -1467,6 +1475,25 @@ void homewind_set_vrc_steer(int16_t steer)
     if (x == vrc_dot_x) return;
     vrc_dot_x = x;
     vrc_dirty |= VRC_DIRTY_STEER;
+    update_vrc();
+}
+
+static void vrc_bar_flash_end(lv_timer_t *timer)
+{
+    (void)timer;
+    lv_obj_set_style_bg_color(vrc_bar, lv_color_hex(COLOR_MODAL_CARD), 0);
+}
+
+void homewind_set_vrc_gyro(bool on)
+{
+    if (on == vrc_gyro) return;
+    vrc_gyro = on;
+    vrc_dirty |= VRC_DIRTY_GYRO;
+    /* Switched while the page is looked at (long press on the bar): the bar lights up once */
+    if (vrc_page_shown && vrc_mode == VRC_MODE_TOUCH) {
+        lv_obj_set_style_bg_color(vrc_bar, lv_color_hex(COLOR_DISCONNECTED), 0);
+        lv_timer_set_repeat_count(lv_timer_create(vrc_bar_flash_end, VRC_FLASH_MS, NULL), 1);
+    }
     update_vrc();
 }
 

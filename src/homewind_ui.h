@@ -225,6 +225,13 @@ void homewind_set_vrc_status(vrc_state_t state, const char* app);
 void homewind_set_vrc_steer(int16_t steer);
 
 /**
+ * @brief Gyro steering on or off (default off): with VRC_MODE_TOUCH the dot on the bar is green
+ *        while on and grey while off; with VRC_MODE_KAROO it stays green. A change while the
+ *        control page is shown with VRC_MODE_TOUCH lights the bar up once (200 ms).
+ */
+void homewind_set_vrc_gyro(bool on);
+
+/**
  * @brief Register the tile and page callbacks (NULL to disable)
  * @note A press that ends in a swipe or moves more than a few pixels sends no command, nor
  *       does a press held on the page while the mode changes.
