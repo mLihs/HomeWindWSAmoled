@@ -4,13 +4,15 @@
  *
  * - Yaw rate: gyro projected on the low-passed accelerometer (points up), so the mounting of
  *   the Touch does not matter; right = clockwise seen from above = positive.
- * - Integrated with the sample times (trapezoid). Bias: mean yaw rate of 2 s in which every
+ * - Integrated with the sample times (trapezoid; a gap over 500 ms is left out). Bias: mean yaw rate of 2 s in which every
  *   sample stays within 1 degree per second of the current bias.
  * - Then the bar steering logic of the Karoo app: warm-up, dead band, recentre, gap, safety
  *   recentre and "set straight". The steer keys of the Karoo app (10 / 7 degrees) are replaced by
  *   the firmware's steer thresholds (steer_angle_set_thresholds(), default start 4 and release 3
  *   degrees).
- * - While a finger is on the screen the output holds the last angle; the angle itself goes on.
+ * - While a finger is on the screen the output holds the last angle; the angle itself goes on,
+ *   without the safety recentre, and "steering active" stays as it was. A warm-up waits for
+ *   the finger to lift.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -29,6 +31,9 @@ extern "C" {
 #define STEER_WARMUP_SAMPLES    25u
 #define STEER_STUCK_MS          8000u
 #define STEER_STILL_DEG         1.0f
+/* Steering ends after this long below the release angle: whoever steers from out_01deg smooths
+ * it and does not see a shorter dip. */
+#define STEER_RELEASE_MS        500u
 
 /* Steering active from start, until below release: defaults of steer_angle_reset(); the firmware
  * sets its own with steer_angle_set_thresholds(). */
@@ -56,6 +61,7 @@ typedef struct {
     uint32_t last_ms;
     uint32_t quiet_since_ms;
     uint32_t hold_still_since_ms;
+    uint32_t below_since_ms;
     uint16_t bias_n;
     uint16_t samples;
     int16_t out_01deg;      /* output: angle, or held while touched */
@@ -66,6 +72,7 @@ typedef struct {
     bool have_centre;
     bool quiet;
     bool hold_still;
+    bool below;             /* steering active, angle below release since below_since_ms */
     bool warmup;
 } steer_angle_t;
 

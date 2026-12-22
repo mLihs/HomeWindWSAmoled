@@ -19,12 +19,14 @@ static volatile bool s_rot180;
 /* IMU task only */
 static bool s_on;
 static steer_angle_t s_angle;
+static int64_t s_sample_us;     /* last IMU sample taken */
 
 /* Under s_mux */
 static int16_t s_pub_angle;
 static int16_t s_pub_rate;
 static uint8_t s_pub_state;
 static bool s_pub_on;
+static int64_t s_pub_us;        /* s_sample_us as published */
 static float s_start_deg = STEER_START_DEG;
 static float s_release_deg = STEER_RELEASE_DEG;
 
@@ -52,9 +54,12 @@ bool homewind_steer_read(int16_t* angle_01deg, uint8_t* state)
     const int16_t angle = s_pub_angle;
     const uint8_t st = s_pub_state;
     const bool on = s_pub_on;
+    const int64_t pub_us = s_pub_us;
     portEXIT_CRITICAL(&s_mux);
-    if (angle_01deg) *angle_01deg = angle;
-    if (state) *state = st;
+    /* No sample for STEER_GAP_MS (also when the IMU task stopped): no angle rather than an old one. */
+    const bool stale = on && esp_timer_get_time() - pub_us >= (int64_t)STEER_GAP_MS * 1000;
+    if (angle_01deg) *angle_01deg = stale ? 0 : angle;
+    if (state) *state = stale ? (uint8_t)STEER_STATE_WARMUP : st;
     return on;
 }
 
@@ -78,6 +83,7 @@ static void publish(void)
     s_pub_rate = s_angle.raw_01dps;
     s_pub_state = s_angle.out_state;
     s_pub_on = s_on;
+    s_pub_us = s_sample_us;
     portEXIT_CRITICAL(&s_mux);
 }
 
@@ -105,6 +111,7 @@ bool steer_imu_poll(bool touch, bool* rot180)
         steer_imu_config(want);
         s_on = want;
         s_straight = false;
+        s_sample_us = esp_timer_get_time();
         steer_angle_reset(&s_angle);
         publish();
     }
@@ -121,13 +128,19 @@ bool steer_imu_poll(bool touch, bool* rot180)
         s_straight = false;
         steer_angle_set_straight(&s_angle);
     }
-    /* Read errors and "no new data" skip the sample; the next one spans the gap. */
+    /* Read errors and "no new data" skip the sample; the next one spans the gap. Without a
+     * sample for STEER_GAP_MS the angle is not known: back to the warm-up (angle 0), also
+     * when the next sample ends the gap. */
     uint8_t status = 0;
     uint8_t b[12];
     if (I2C_read_buff(QMI8658_SLAVE_ADDR_H, Qmi8658Register_Status0, &status, 1) == ESP_OK &&
         (status & QMI8658_STATUS0_GDA) &&
         I2C_read_buff(QMI8658_SLAVE_ADDR_H, Qmi8658Register_Ax_L, b, sizeof(b)) == ESP_OK) {
         const int64_t now_us = esp_timer_get_time();
+        if (now_us - s_sample_us >= (int64_t)STEER_GAP_MS * 1000) {
+            steer_angle_reset(&s_angle);
+            steer_angle_set_thresholds(&s_angle, start, release);
+        }
         float acc[3];
         float gyro[3];
         for (int i = 0; i < 3; i++) {
@@ -135,6 +148,9 @@ bool steer_imu_poll(bool touch, bool* rot180)
             gyro[i] = (float)(int16_t)((uint16_t)b[6 + 2 * i] | ((uint16_t)b[7 + 2 * i] << 8)) * STEER_GYRO_PER_LSB;
         }
         steer_angle_update(&s_angle, acc, gyro, now_us, touch);
+        s_sample_us = now_us;
+    } else if (esp_timer_get_time() - s_sample_us >= (int64_t)STEER_GAP_MS * 1000) {
+        steer_angle_reset(&s_angle);
     }
     publish();
     return true;

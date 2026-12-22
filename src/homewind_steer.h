@@ -41,7 +41,8 @@ void homewind_steer_set_thresholds(int16_t start_01deg, int16_t release_01deg);
  * @brief Last bar angle
  * @param angle_01deg 0.1 degrees, right positive (NULL allowed)
  * @param state steer_state_t (NULL allowed)
- * @return true while gyro steering runs; false: off or no IMU (angle 0, STEER_STATE_WARMUP)
+ * @return true while gyro steering runs; false: off or no IMU (angle 0, STEER_STATE_WARMUP).
+ *         Without an IMU sample for 500 ms the angle is 0 and the state STEER_STATE_WARMUP.
  */
 bool homewind_steer_read(int16_t* angle_01deg, uint8_t* state);
 
