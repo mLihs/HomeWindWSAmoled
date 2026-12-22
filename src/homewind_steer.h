@@ -32,10 +32,13 @@ void homewind_steer_enable(bool on);
 void homewind_steer_set_rotation(bool rotated_180);
 
 /**
- * @brief Steering active from start until below release (0.1 degrees, release < start); default
- *        40 / 30. Any task; used from the IMU task's next sample on.
+ * @brief Whether the caller holds a steer from the angle of homewind_steer_read() (default false);
+ *        to be kept up to date. A steer held for 8 s without the angle moving (and no finger on
+ *        the screen) is taken as an offset: that position becomes straight (angle 0). While no
+ *        steer is held, an angle within 3 degrees of straight slowly becomes straight.
+ *        Any task; used from the IMU task's next sample on.
  */
-void homewind_steer_set_thresholds(int16_t start_01deg, int16_t release_01deg);
+void homewind_steer_set_steering(bool held);
 
 /**
  * @brief Last bar angle

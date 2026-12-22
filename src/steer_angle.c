@@ -25,14 +25,6 @@ void steer_angle_reset(steer_angle_t* s)
     memset(s, 0, sizeof(*s));
     s->out_state = STEER_STATE_WARMUP;
     s->warmup = true;
-    s->start_deg = STEER_START_DEG;
-    s->release_deg = STEER_RELEASE_DEG;
-}
-
-void steer_angle_set_thresholds(steer_angle_t* s, float start_deg, float release_deg)
-{
-    s->start_deg = start_deg;
-    s->release_deg = release_deg;
 }
 
 float steer_yaw_rate(const float gyro_rad_s[3], const float up[3])
@@ -44,7 +36,7 @@ float steer_yaw_rate(const float gyro_rad_s[3], const float up[3])
     return -dot / sqrtf(n2) * STEER_RAD_TO_DEG;
 }
 
-static void logic_update(steer_angle_t* s, uint32_t now, bool touch)
+static void logic_update(steer_angle_t* s, uint32_t now, bool touch, bool steering)
 {
     /* A finger may hold the bar off straight: the warm-up starts when it lifts. */
     if (s->warmup && touch) {
@@ -73,7 +65,7 @@ static void logic_update(steer_angle_t* s, uint32_t now, bool touch)
         s->quiet = true;
         s->quiet_since_ms = now;
     }
-    if (s->dir == 0 && fabsf(a) < STEER_DEADBAND_DEG) {
+    if (!steering && fabsf(a) < STEER_DEADBAND_DEG) {
         if (!s->quiet) {
             s->quiet = true;
             s->quiet_since_ms = now;
@@ -89,10 +81,10 @@ static void logic_update(steer_angle_t* s, uint32_t now, bool touch)
     }
     s->angle = a;
 
-    /* Steering while the angle does not move for STEER_STUCK_MS is an offset (sensor step,
+    /* A steer held while the angle does not move for STEER_STUCK_MS is an offset (sensor step,
      * trainer turned), not steering: that position becomes straight. Not while a finger is on
      * the screen: it may hold the bar off straight, and the time starts again when it lifts. */
-    if (s->dir != 0 && !touch) {
+    if (steering && !touch) {
         if (!s->hold_still || fabsf(a - s->hold_ref) > STEER_STILL_DEG) {
             s->hold_ref = a;
             s->hold_still_since_ms = now;
@@ -100,44 +92,16 @@ static void logic_update(steer_angle_t* s, uint32_t now, bool touch)
         } else if (now - s->hold_still_since_ms >= STEER_STUCK_MS) {
             s->centre = s->heading;
             s->angle = 0.0f;
-            s->dir = 0;
-            s->below = false;
             s->hold_still = false;
             s->quiet = true;
             s->quiet_since_ms = now;
-            return;
         }
     } else {
         s->hold_still = false;
     }
-
-    /* So that this agrees with whoever steers from out_01deg: at the output's resolution, not
-     * while the output is held by a finger, and ended only STEER_RELEASE_MS below the release. */
-    if (touch) return;
-    const int16_t q = to_01(a);
-    const int16_t start = to_01(s->start_deg);
-    const int16_t release = to_01(s->release_deg);
-    if (s->dir == 0) {
-        s->dir = q >= start ? 1 : (q <= -start ? -1 : 0);
-        s->below = false;
-        return;
-    }
-    const int16_t m = s->dir > 0 ? q : (int16_t)-q;
-    if (m <= -start) {
-        s->dir = (int8_t)-s->dir;
-        s->below = false;
-    } else if (m >= release) {
-        s->below = false;
-    } else if (!s->below) {
-        s->below = true;
-        s->below_since_ms = now;
-    } else if (now - s->below_since_ms >= STEER_RELEASE_MS) {
-        s->dir = 0;
-        s->below = false;
-    }
 }
 
-void steer_angle_step(steer_angle_t* s, float raw_dps, int64_t now_us, bool touch)
+void steer_angle_step(steer_angle_t* s, float raw_dps, int64_t now_us, bool touch, bool steering)
 {
     const uint32_t now_ms = (uint32_t)(now_us / 1000);
     /* A gap longer than STEER_GAP_MS is not integrated: the rate in it is not known. */
@@ -164,7 +128,7 @@ void steer_angle_step(steer_angle_t* s, float raw_dps, int64_t now_us, bool touc
     s->have_sample = true;
     s->raw_01dps = to_01(raw_dps);
 
-    logic_update(s, now_ms, touch);
+    logic_update(s, now_ms, touch, steering);
 
     if (s->warmup) {
         s->out_state = STEER_STATE_WARMUP;
@@ -178,7 +142,7 @@ void steer_angle_step(steer_angle_t* s, float raw_dps, int64_t now_us, bool touc
 }
 
 void steer_angle_update(steer_angle_t* s, const float acc[3], const float gyro_rad_s[3],
-                        int64_t now_us, bool touch)
+                        int64_t now_us, bool touch, bool steering)
 {
     if (!s->have_sample) {
         s->grav[0] = acc[0];
@@ -189,15 +153,13 @@ void steer_angle_update(steer_angle_t* s, const float acc[3], const float gyro_r
         const float k = dt_ms / (STEER_GRAVITY_TAU_MS + dt_ms);
         for (int i = 0; i < 3; i++) s->grav[i] += (acc[i] - s->grav[i]) * k;
     }
-    steer_angle_step(s, steer_yaw_rate(gyro_rad_s, s->grav), now_us, touch);
+    steer_angle_step(s, steer_yaw_rate(gyro_rad_s, s->grav), now_us, touch, steering);
 }
 
 void steer_angle_set_straight(steer_angle_t* s)
 {
     if (s->have_centre) s->centre = s->heading;
     s->angle = 0.0f;
-    s->dir = 0;
-    s->below = false;
     s->quiet = true;
     s->quiet_since_ms = s->last_ms;
     s->out_01deg = 0;

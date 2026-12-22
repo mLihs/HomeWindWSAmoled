@@ -15,6 +15,7 @@ static portMUX_TYPE s_mux = portMUX_INITIALIZER_UNLOCKED;
 static volatile bool s_want;
 static volatile bool s_straight;
 static volatile bool s_rot180;
+static volatile bool s_steering;
 
 /* IMU task only */
 static bool s_on;
@@ -27,8 +28,6 @@ static int16_t s_pub_rate;
 static uint8_t s_pub_state;
 static bool s_pub_on;
 static int64_t s_pub_us;        /* s_sample_us as published */
-static float s_start_deg = STEER_START_DEG;
-static float s_release_deg = STEER_RELEASE_DEG;
 
 void homewind_steer_enable(bool on)
 {
@@ -40,12 +39,9 @@ void homewind_steer_set_rotation(bool rotated_180)
     s_rot180 = rotated_180;
 }
 
-void homewind_steer_set_thresholds(int16_t start_01deg, int16_t release_01deg)
+void homewind_steer_set_steering(bool held)
 {
-    portENTER_CRITICAL(&s_mux);
-    s_start_deg = start_01deg / 10.0f;
-    s_release_deg = release_01deg / 10.0f;
-    portEXIT_CRITICAL(&s_mux);
+    s_steering = held;
 }
 
 bool homewind_steer_read(int16_t* angle_01deg, uint8_t* state)
@@ -118,12 +114,6 @@ bool steer_imu_poll(bool touch, bool* rot180)
     if (!s_on) return false;
     *rot180 = s_rot180;
 
-    portENTER_CRITICAL(&s_mux);
-    const float start = s_start_deg;
-    const float release = s_release_deg;
-    portEXIT_CRITICAL(&s_mux);
-    steer_angle_set_thresholds(&s_angle, start, release);
-
     if (s_straight) {
         s_straight = false;
         steer_angle_set_straight(&s_angle);
@@ -137,17 +127,14 @@ bool steer_imu_poll(bool touch, bool* rot180)
         (status & QMI8658_STATUS0_GDA) &&
         I2C_read_buff(QMI8658_SLAVE_ADDR_H, Qmi8658Register_Ax_L, b, sizeof(b)) == ESP_OK) {
         const int64_t now_us = esp_timer_get_time();
-        if (now_us - s_sample_us >= (int64_t)STEER_GAP_MS * 1000) {
-            steer_angle_reset(&s_angle);
-            steer_angle_set_thresholds(&s_angle, start, release);
-        }
+        if (now_us - s_sample_us >= (int64_t)STEER_GAP_MS * 1000) steer_angle_reset(&s_angle);
         float acc[3];
         float gyro[3];
         for (int i = 0; i < 3; i++) {
             acc[i] = (float)(int16_t)((uint16_t)b[2 * i] | ((uint16_t)b[2 * i + 1] << 8)) * STEER_ACC_PER_LSB;
             gyro[i] = (float)(int16_t)((uint16_t)b[6 + 2 * i] | ((uint16_t)b[7 + 2 * i] << 8)) * STEER_GYRO_PER_LSB;
         }
-        steer_angle_update(&s_angle, acc, gyro, now_us, touch);
+        steer_angle_update(&s_angle, acc, gyro, now_us, touch, s_steering);
         s_sample_us = now_us;
     } else if (esp_timer_get_time() - s_sample_us >= (int64_t)STEER_GAP_MS * 1000) {
         steer_angle_reset(&s_angle);
