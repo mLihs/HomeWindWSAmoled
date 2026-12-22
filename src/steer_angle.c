@@ -109,18 +109,38 @@ void steer_angle_step(steer_angle_t* s, float raw_dps, int64_t now_us, bool touc
         const float dt = (float)(now_us - s->last_us) * 1e-6f;
         s->heading = wrap180(s->heading + (0.5f * (s->prev_raw + raw_dps) - s->bias) * dt);
     }
-    if (fabsf(raw_dps - s->bias) < STEER_BIAS_STILL_DPS) {
-        if (s->bias_n == 0) {
-            s->bias_since_ms = now_ms;
-            s->bias_sum = 0.0f;
+    /* Still: the rate stays within a band of STEER_BIAS_SPREAD_DPS for STEER_BIAS_WINDOW_MS,
+     * wherever that band lies (the sensor's offset is not known beforehand). A sample outside,
+     * or one after a gap, starts a new window. The first mean is taken as it is, later ones
+     * move the bias by at most STEER_BIAS_STEP_DPS: the offset changes slowly, a slow turn
+     * must not become it. */
+    if (now_us - s->last_us > (int64_t)STEER_GAP_MS * 1000) s->bias_n = 0;
+    if (s->bias_n != 0) {
+        const float lo = raw_dps < s->bias_min ? raw_dps : s->bias_min;
+        const float hi = raw_dps > s->bias_max ? raw_dps : s->bias_max;
+        if (hi - lo > STEER_BIAS_SPREAD_DPS) s->bias_n = 0;
+    }
+    if (s->bias_n == 0) {
+        s->bias_since_ms = now_ms;
+        s->bias_sum = 0.0f;
+        s->bias_min = raw_dps;
+        s->bias_max = raw_dps;
+    }
+    if (raw_dps < s->bias_min) s->bias_min = raw_dps;
+    if (raw_dps > s->bias_max) s->bias_max = raw_dps;
+    s->bias_sum += raw_dps;
+    s->bias_n++;
+    if (now_ms - s->bias_since_ms >= STEER_BIAS_WINDOW_MS) {
+        const float mean = s->bias_sum / (float)s->bias_n;
+        if (fabsf(mean) <= STEER_BIAS_MAX_DPS) {
+            float step = mean - s->bias;
+            if (s->have_bias) {
+                if (step > STEER_BIAS_STEP_DPS) step = STEER_BIAS_STEP_DPS;
+                if (step < -STEER_BIAS_STEP_DPS) step = -STEER_BIAS_STEP_DPS;
+            }
+            s->bias += step;
+            s->have_bias = true;
         }
-        s->bias_sum += raw_dps;
-        s->bias_n++;
-        if (now_ms - s->bias_since_ms >= STEER_BIAS_WINDOW_MS) {
-            s->bias = s->bias_sum / (float)s->bias_n;
-            s->bias_n = 0;
-        }
-    } else {
         s->bias_n = 0;
     }
     s->prev_raw = raw_dps;

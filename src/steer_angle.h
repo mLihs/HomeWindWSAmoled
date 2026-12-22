@@ -4,8 +4,9 @@
  *
  * - Yaw rate: gyro projected on the low-passed accelerometer (points up), so the mounting of
  *   the Touch does not matter; right = clockwise seen from above = positive.
- * - Integrated with the sample times (trapezoid; a gap over 500 ms is left out). Bias: mean yaw rate of 2 s in which every
- *   sample stays within 1 degree per second of the current bias.
+ * - Integrated with the sample times (trapezoid; a gap over 500 ms is left out). Bias: mean yaw
+ *   rate of 2 s in which the rate stays within a band of 0.6 degrees per second, up to 2 degrees
+ *   per second; after the first one it moves by at most 0.2 degrees per second per window.
  * - Then the bar steering logic of the Karoo app: warm-up, dead band, recentre, gap, safety
  *   recentre and "set straight". Whether a steer is held (the steer keys of the Karoo app) is
  *   not decided here: the caller, who maps the output to the steer, says so with every sample.
@@ -30,7 +31,9 @@ extern "C" {
 #define STEER_STUCK_MS          8000u
 #define STEER_STILL_DEG         1.0f
 
-#define STEER_BIAS_STILL_DPS    1.0f
+#define STEER_BIAS_SPREAD_DPS   0.6f    /* still: highest minus lowest rate of a window */
+#define STEER_BIAS_MAX_DPS      2.0f    /* a larger mean is a turn, not the sensor's offset */
+#define STEER_BIAS_STEP_DPS     0.2f    /* change per window once a bias is known */
 #define STEER_BIAS_WINDOW_MS    2000u
 #define STEER_GRAVITY_TAU_MS    1000.0f
 
@@ -40,6 +43,8 @@ typedef struct {
     float prev_raw;         /* yaw rate of the previous sample, deg/s, before bias */
     float bias;             /* deg/s */
     float bias_sum;
+    float bias_min;         /* lowest and highest rate of the window */
+    float bias_max;
     float centre;
     float angle;            /* relative to straight, degrees */
     float hold_ref;
@@ -55,6 +60,7 @@ typedef struct {
     int16_t raw_01dps;      /* output: yaw rate before bias */
     uint8_t out_state;      /* output: steer_state_t */
     bool have_sample;
+    bool have_bias;
     bool have_centre;
     bool quiet;
     bool hold_still;
