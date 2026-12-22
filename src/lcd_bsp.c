@@ -295,6 +295,14 @@ void example_lvgl_rounder_cb(struct _lv_disp_drv_t *disp_drv, lv_area_t *area)
   area->x2 = ((x2 >> 1) << 1) + 1;
   area->y2 = ((y2 >> 1) << 1) + 1;
 }
+static uint8_t touch_read_errors = 0;   // LVGL task
+
+// False while a press is only kept over failed reads: nothing new is known about the finger.
+bool lcd_touch_fresh(void)
+{
+  return touch_read_errors == 0;
+}
+
 static void example_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
 {
   static uint16_t last_x = 0, last_y = 0;
@@ -303,6 +311,24 @@ static void example_lvgl_touch_cb(lv_indev_drv_t *drv, lv_indev_data_t *data)
   // Actually poll touch controller
   uint16_t tp_x, tp_y;
   uint8_t win = getTouch(&tp_x, &tp_y);
+  // A failed read is not a release (it would end a press as a tap): the state stays as it was,
+  // up to 5 reads in a row.
+  if (win == TOUCH_READ_FAILED)
+  {
+    if (touch_read_errors < 5 && last_state == LV_INDEV_STATE_PRESSED)
+    {
+      touch_read_errors++;
+      data->point.x = last_x;
+      data->point.y = last_y;
+      data->state = last_state;
+      return;
+    }
+    win = 0;
+  }
+  else
+  {
+    touch_read_errors = 0;
+  }
   g_touch_down = win != 0;
   if (win)
   {

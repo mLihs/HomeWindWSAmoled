@@ -63,10 +63,10 @@ uint8_t getTouch(uint16_t *x,uint16_t *y)
 {
   uint8_t data = 0;
   uint8_t buf[4];
-  if (I2C_read_buff(I2C_ADDR_FT3168,0x02,&data,1) != ESP_OK) return 0;
+  if (I2C_read_buff(I2C_ADDR_FT3168,0x02,&data,1) != ESP_OK) return TOUCH_READ_FAILED;
   if(data)
   {
-    if (I2C_read_buff(I2C_ADDR_FT3168,0x03,buf,4) != ESP_OK) return 0;
+    if (I2C_read_buff(I2C_ADDR_FT3168,0x03,buf,4) != ESP_OK) return TOUCH_READ_FAILED;
     *x = (((uint16_t)buf[0] & 0x0f)<<8) | (uint16_t)buf[1];
     *y = (((uint16_t)buf[2] & 0x0f)<<8) | (uint16_t)buf[3];
     if(*x > EXAMPLE_LCD_H_RES)

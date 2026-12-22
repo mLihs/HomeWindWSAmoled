@@ -8,6 +8,8 @@ extern "C" {
 
 void Touch_Init(void);
 
+/* 0: not touched, 1: touched (x, y set), TOUCH_READ_FAILED: the controller did not answer */
+#define TOUCH_READ_FAILED 2
 uint8_t getTouch(uint16_t *x,uint16_t *y);
 
 // I2C functions used by QMI8658 IMU driver

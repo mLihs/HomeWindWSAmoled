@@ -191,6 +191,7 @@ static bool press_moved = false;       /* this press became a swipe: it acts on 
 static lv_point_t press_point;
 static bool long_press_fired = false;
 static uint32_t press_start_ms = 0;
+extern bool lcd_touch_fresh(void);  /* lcd_bsp.c: the press comes from a read that succeeded */
 
 /* --- State Variables --- */
 static hr_state_t hr_current_state = HR_NOT_CONFIGURATED;
@@ -335,7 +336,7 @@ static void control_event_cb(lv_event_t *e)
                 hr_shift_callback(-1);
             break;
         case CTRL_MODE:
-            if (code == LV_EVENT_PRESSING && !long_press_fired && any_fan() &&
+            if (code == LV_EVENT_PRESSING && !long_press_fired && any_fan() && lcd_touch_fresh() &&
                 lv_tick_elaps(press_start_ms) >= LONG_PRESS_MS) {
                 long_press_fired = true;
                 if (fan_mode_callback) fan_mode_callback();
@@ -354,7 +355,7 @@ static void control_event_cb(lv_event_t *e)
             break;
         case CTRL_VRC_STEER:
             if (!vrc_page_shown || vrc_mode != VRC_MODE_TOUCH || !vrc_steer_callback || long_press_fired) break;
-            if (code == LV_EVENT_PRESSING && lv_tick_elaps(press_start_ms) >= LONG_PRESS_MS) {
+            if (code == LV_EVENT_PRESSING && lcd_touch_fresh() && lv_tick_elaps(press_start_ms) >= LONG_PRESS_MS) {
                 long_press_fired = true;
                 vrc_steer_callback(true);
             } else if (code == LV_EVENT_CLICKED) {
