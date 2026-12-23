@@ -21,10 +21,13 @@ static volatile bool s_steering;
 static bool s_on;
 static steer_angle_t s_angle;
 static int64_t s_sample_us;     /* last IMU sample taken */
+static float s_gyro[3];         /* its gyro, rad/s */
 
 /* Under s_mux */
 static int16_t s_pub_angle;
 static int16_t s_pub_rate;
+static int16_t s_pub_gyro[3];
+static int16_t s_pub_grav[3];
 static uint8_t s_pub_state;
 static bool s_pub_on;
 static int64_t s_pub_us;        /* s_sample_us as published */
@@ -72,9 +75,29 @@ int16_t homewind_steer_raw_rate(void)
     return rate;
 }
 
-static void publish(void)
+void homewind_steer_raw(int16_t gyro_01dps[3], int16_t grav_mg[3])
 {
     portENTER_CRITICAL(&s_mux);
+    for (int i = 0; i < 3; i++) {
+        gyro_01dps[i] = s_pub_gyro[i];
+        grav_mg[i] = s_pub_grav[i];
+    }
+    portEXIT_CRITICAL(&s_mux);
+}
+
+static void publish(void)
+{
+    int16_t gyro[3];
+    int16_t grav[3];
+    for (int i = 0; i < 3; i++) {
+        gyro[i] = s_on && s_angle.have_sample ? (int16_t)(s_gyro[i] * (1800.0f / 3.14159265f)) : 0;
+        grav[i] = s_on ? (int16_t)(s_angle.grav[i] * (1000.0f / 9.807f)) : 0;
+    }
+    portENTER_CRITICAL(&s_mux);
+    for (int i = 0; i < 3; i++) {
+        s_pub_gyro[i] = gyro[i];
+        s_pub_grav[i] = grav[i];
+    }
     s_pub_angle = s_angle.out_01deg;
     s_pub_rate = s_angle.raw_01dps;
     s_pub_state = s_angle.out_state;
@@ -129,7 +152,7 @@ bool steer_imu_poll(bool touch, bool* rot180)
         const int64_t now_us = esp_timer_get_time();
         if (now_us - s_sample_us >= (int64_t)STEER_GAP_MS * 1000) steer_angle_reset(&s_angle);
         float acc[3];
-        float gyro[3];
+        float* const gyro = s_gyro;
         for (int i = 0; i < 3; i++) {
             acc[i] = (float)(int16_t)((uint16_t)b[2 * i] | ((uint16_t)b[2 * i + 1] << 8)) * STEER_ACC_PER_LSB;
             gyro[i] = (float)(int16_t)((uint16_t)b[6 + 2 * i] | ((uint16_t)b[7 + 2 * i] << 8)) * STEER_GYRO_PER_LSB;

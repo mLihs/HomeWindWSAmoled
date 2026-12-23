@@ -35,7 +35,8 @@ void homewind_steer_set_rotation(bool rotated_180);
  * @brief Whether the caller holds a steer from the angle of homewind_steer_read() (default false);
  *        to be kept up to date. A steer held for 8 s without the angle moving (and no finger on
  *        the screen) is taken as an offset: that position becomes straight (angle 0). While no
- *        steer is held, an angle within 3 degrees of straight slowly becomes straight.
+ *        steer is held, no finger is on the screen and the bar is still (within 1 degree)
+ *        for 3 s, the angle slowly becomes straight.
  *        Any task; used from the IMU task's next sample on.
  */
 void homewind_steer_set_steering(bool held);
@@ -54,6 +55,10 @@ void homewind_steer_set_straight(void);
 
 /** @brief Last yaw rate before bias correction in 0.1 degrees per second, right positive (diagnostics). */
 int16_t homewind_steer_raw_rate(void);
+
+/** @brief Last IMU sample in the sensor's axes (diagnostics): gyro in 0.1 degrees per second,
+ *         low-passed accelerometer (1 s) in 0.001 g. All 0 while off. */
+void homewind_steer_raw(int16_t gyro_01dps[3], int16_t grav_mg[3]);
 
 #ifdef __cplusplus
 }

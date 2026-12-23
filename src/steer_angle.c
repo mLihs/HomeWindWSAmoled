@@ -52,8 +52,8 @@ static void logic_update(steer_angle_t* s, uint32_t now, bool touch, bool steeri
         s->centre = s->heading;
         s->have_centre = true;
         s->last_ms = now;
-        s->quiet = true;
-        s->quiet_since_ms = now;
+        s->quiet = false;
+        s->quiet_lp = s->heading;
         s->angle = 0.0f;
         return;
     }
@@ -61,14 +61,24 @@ static void logic_update(steer_angle_t* s, uint32_t now, bool touch, bool steeri
     s->last_ms = now;
     float a = wrap180(s->heading - s->centre);
 
+    /* The heading without the wobble of pedalling: what "the bar is still" is judged by. */
     if (dt > STEER_GAP_MS) {
-        s->quiet = true;
-        s->quiet_since_ms = now;
+        s->quiet = false;
+        s->quiet_lp = s->heading;
+    } else {
+        const float k = (float)dt / (STEER_STILL_TAU_MS + (float)dt);
+        s->quiet_lp = wrap180(s->quiet_lp + wrap180(s->heading - s->quiet_lp) * k);
     }
-    if (!steering && fabsf(a) < STEER_DEADBAND_DEG) {
-        if (!s->quiet) {
+    /* No steer held and the bar still for STEER_SETTLE_MS: where it stands slowly becomes
+     * straight, at any angle (the caller's start angle is above it). A bar that moves is
+     * left alone: it may be on its way to a steer (a quick move shows at once, before the
+     * low-pass follows). Not while a finger is on the screen, as below. */
+    if (!steering && !touch) {
+        if (!s->quiet || fabsf(wrap180(s->quiet_lp - s->quiet_ref)) > STEER_STILL_DEG ||
+            fabsf(wrap180(s->heading - s->quiet_ref)) > STEER_STILL_RAW_DEG) {
             s->quiet = true;
             s->quiet_since_ms = now;
+            s->quiet_ref = s->quiet_lp;
         }
         if (now - s->quiet_since_ms >= STEER_SETTLE_MS && dt >= 1 && dt <= STEER_GAP_MS) {
             float k = (float)dt / STEER_RECENTRE_TAU_MS;
@@ -93,8 +103,8 @@ static void logic_update(steer_angle_t* s, uint32_t now, bool touch, bool steeri
             s->centre = s->heading;
             s->angle = 0.0f;
             s->hold_still = false;
-            s->quiet = true;
-            s->quiet_since_ms = now;
+            s->quiet = false;
+            s->quiet_lp = s->heading;
         }
     } else {
         s->hold_still = false;
@@ -180,7 +190,7 @@ void steer_angle_set_straight(steer_angle_t* s)
 {
     if (s->have_centre) s->centre = s->heading;
     s->angle = 0.0f;
-    s->quiet = true;
-    s->quiet_since_ms = s->last_ms;
+    s->quiet = false;
+    s->quiet_lp = s->heading;
     s->out_01deg = 0;
 }

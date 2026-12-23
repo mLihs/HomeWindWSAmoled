@@ -7,11 +7,13 @@
  * - Integrated with the sample times (trapezoid; a gap over 500 ms is left out). Bias: mean yaw
  *   rate of 2 s in which the rate stays within a band of 0.6 degrees per second, up to 2 degrees
  *   per second; after the first one it moves by at most 0.2 degrees per second per window.
- * - Then the bar steering logic of the Karoo app: warm-up, dead band, recentre, gap, safety
- *   recentre and "set straight". Whether a steer is held (the steer keys of the Karoo app) is
- *   not decided here: the caller, who maps the output to the steer, says so with every sample.
+ * - Then the bar steering logic of the Karoo app: warm-up, recentre, gap, safety recentre and
+ *   "set straight". Whether a steer is held (the steer keys of the Karoo app) is not decided
+ *   here: the caller, who maps the output to the steer, says so with every sample. While no
+ *   steer is held and the bar is still (within 1 degree, the wobble of pedalling filtered
+ *   out) for 3 s, the angle slowly becomes straight (the Karoo app: while within 3 degrees).
  * - While a finger is on the screen the output holds the last angle; the angle itself goes on,
- *   without the safety recentre. A warm-up waits for the finger to lift.
+ *   without either recentre. A warm-up waits for the finger to lift.
  */
 #include <stdbool.h>
 #include <stdint.h>
@@ -22,7 +24,6 @@ extern "C" {
 #endif
 
 /* Same values as the Karoo app (SteerLogic.kt), so both devices steer alike. */
-#define STEER_DEADBAND_DEG      3.0f
 #define STEER_SETTLE_MS         3000u
 #define STEER_RECENTRE_TAU_MS   5000.0f
 #define STEER_GAP_MS            500u
@@ -30,6 +31,8 @@ extern "C" {
 #define STEER_WARMUP_SAMPLES    25u
 #define STEER_STUCK_MS          8000u
 #define STEER_STILL_DEG         1.0f
+#define STEER_STILL_TAU_MS      500.0f  /* low-pass of the heading for "the bar is still" */
+#define STEER_STILL_RAW_DEG     2.0f    /* and the heading itself stays within this */
 
 #define STEER_BIAS_SPREAD_DPS   0.6f    /* still: highest minus lowest rate of a window */
 #define STEER_BIAS_MAX_DPS      2.0f    /* a larger mean is a turn, not the sensor's offset */
@@ -48,6 +51,8 @@ typedef struct {
     float centre;
     float angle;            /* relative to straight, degrees */
     float hold_ref;
+    float quiet_lp;         /* low-passed heading */
+    float quiet_ref;        /* where the bar is still */
     int64_t last_us;
     uint32_t bias_since_ms;
     uint32_t first_ms;
