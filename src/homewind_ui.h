@@ -261,6 +261,13 @@ void homewind_set_qr_code_url(const char* url);
 void homewind_hide_settings_overlay(void);
 
 /**
+ * @brief Whether the settings overlay is shown (or sliding in or out)
+ * @note Any task. The overlay covers the main screen and the control page; both stay
+ *       where they are underneath.
+ */
+bool homewind_settings_visible(void);
+
+/**
  * @brief Refresh the screensaver from the current values (powersave module)
  */
 void homewind_refresh_powersave_display(void);

@@ -1520,6 +1520,11 @@ void homewind_set_qr_code_url(const char* url)
     }
 }
 
+bool homewind_settings_visible(void)
+{
+    return settings_modal_visible;
+}
+
 void homewind_hide_settings_overlay(void)
 {
     if (settings_overlay) {
