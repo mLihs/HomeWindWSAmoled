@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/).
 
 ## [Unreleased]
 
+## [1.14.0] - 2026-12-23
+
 ### Added
 - Virtual Ride Control:
   - "VRC Off" / "VRC Touch" / "VRC Karoo" badge after "Trainer" on the main screen, the control page and the screensaver (`homewind_set_vrc_mode()`, hidden by default). "VRC Off" is dark (#1E2733) with grey text; "VRC Touch" and "VRC Karoo" are dark with white text, and with a connected app (`VRC_STATE_APP`, `homewind_set_vrc_status()`) blue (#05B3F3) with black text and purple (#AF06BB) with white text.
